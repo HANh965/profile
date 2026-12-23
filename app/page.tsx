@@ -1,5 +1,5 @@
 import { Container } from "@/components/Container";
-import { Button } from "@/components/Button";
+import { buttonClasses } from "@/components/Button";
 import { HeroScene } from "@/components/HeroScene";
 import { SelectedWorks } from "@/components/SelectedWorks";
 import { LabSection } from "@/components/LabSection";
@@ -13,7 +13,7 @@ export default function HomePage() {
         <Container grid className="items-center gap-y-12">
           <div className="col-span-4 md:col-span-8 lg:col-span-7 flex flex-col gap-6">
             <p className="font-mono text-[0.8125rem] leading-[1.5] tracking-[0.01em] text-ink-3">
-              01 / Full-stack Web · Bảo mật thông tin · Creative Dev
+              Full-stack Web · Bảo mật thông tin · Creative Dev
             </p>
 
             <h1 className="text-balance font-display text-[clamp(2.25rem,1.6rem+2.8vw,4.5rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
@@ -26,20 +26,11 @@ export default function HomePage() {
             </p>
 
             <div className="flex flex-wrap items-center gap-4 pt-2">
-              <a href="#du-an">
-                <Button variant="primary" size="lg">
-                  Xem dự án
-                </Button>
+              <a href="#du-an" className={buttonClasses({ variant: "primary", size: "lg" })}>
+                Xem dự án
               </a>
-              <a href="#lien-he">
-                <Button variant="secondary" size="lg">
-                  Liên hệ ngay
-                </Button>
-              </a>
-              <a href="#lab">
-                <Button variant="text" size="md">
-                  Xem thử nghiệm Lab
-                </Button>
+              <a href="#lien-he" className={buttonClasses({ variant: "secondary", size: "lg" })}>
+                Liên hệ
               </a>
             </div>
           </div>

@@ -24,6 +24,28 @@ const sizeClasses: Record<ButtonSize, string> = {
   lg: "h-[52px] px-7 text-[0.9375rem]",
 };
 
+export function buttonClasses({
+  variant = "primary",
+  size = "md",
+  className = "",
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+} = {}) {
+  return [
+    "relative inline-flex items-center justify-center rounded-sm font-body font-medium leading-[1.4]",
+    "transition-colors duration-[160ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
+    "active:translate-y-px",
+    "disabled:opacity-45 disabled:pointer-events-none",
+    variantClasses[variant],
+    sizeClasses[size],
+    className,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -42,17 +64,7 @@ export function Button({
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
-      className={[
-        "relative inline-flex items-center justify-center rounded-sm font-body font-medium leading-[1.4]",
-        "transition-colors duration-[160ms] ease-[cubic-bezier(0.22,1,0.36,1)]",
-        "active:translate-y-px",
-        "disabled:opacity-45 disabled:pointer-events-none",
-        variantClasses[variant],
-        sizeClasses[size],
-        className,
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className={buttonClasses({ variant, size, className })}
       {...rest}
     >
       <span className={loading ? "invisible" : undefined}>{children}</span>

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { Container } from "@/components/Container";
-import { Button } from "@/components/Button";
+import { buttonClasses } from "@/components/Button";
 
 const NAV_LINKS = [
   { href: "#du-an", id: "du-an", label: "Dự án" },
@@ -122,10 +122,11 @@ export function Navbar() {
           </nav>
 
           <div className="flex items-center gap-3">
-            <a href="#lien-he" className="hidden md:inline-flex">
-              <Button variant="primary" size="md">
-                Liên hệ
-              </Button>
+            <a
+              href="#lien-he"
+              className={buttonClasses({ variant: "primary", size: "md", className: "hidden md:inline-flex" })}
+            >
+              Liên hệ
             </a>
 
             <button
@@ -171,7 +172,7 @@ export function Navbar() {
             </button>
           </Container>
 
-          <Container className="flex flex-1 flex-col justify-between py-12">
+          <Container className="flex flex-1 flex-col justify-between py-8 md:py-12">
             <nav aria-label="Điều hướng di động" className="flex flex-col gap-6">
               {NAV_LINKS.map((item) => {
                 const active = activeId === item.id;
@@ -193,10 +194,12 @@ export function Navbar() {
             </nav>
 
             <div className="pt-8 border-t border-line">
-              <a href="#lien-he" onClick={() => setOpen(false)} className="block">
-                <Button variant="primary" size="lg" className="w-full">
-                  Liên hệ
-                </Button>
+              <a
+                href="#lien-he"
+                onClick={() => setOpen(false)}
+                className={buttonClasses({ variant: "primary", size: "lg", className: "w-full" })}
+              >
+                Liên hệ
               </a>
             </div>
           </Container>

@@ -9,7 +9,7 @@ export function AboutSection() {
     >
       <Container grid className="gap-y-8">
         <div className="col-span-4 md:col-span-8 lg:col-span-3 flex flex-col gap-3">
-          <p className="font-mono text-[0.8125rem] text-ink-3">04 / Giới thiệu</p>
+          <p className="font-mono text-[0.8125rem] text-ink-3">Giới thiệu</p>
           <h2 className="font-display text-[clamp(1.75rem,1.4rem+1.5vw,3rem)] font-medium leading-[1.18] tracking-[-0.015em] text-ink">
             Về cách làm việc
           </h2>

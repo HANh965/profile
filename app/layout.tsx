@@ -41,8 +41,14 @@ export default function RootLayout({
       className={`${bricolage.variable} ${beVietnamPro.variable} ${ibmPlexMono.variable}`}
     >
       <body className="min-h-screen bg-paper font-body text-ink antialiased overflow-x-clip">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-sm focus:bg-accent focus:px-4 focus:py-2 focus:font-body focus:text-[0.9375rem] focus:font-medium focus:text-on-accent"
+        >
+          Bỏ qua tới nội dung chính
+        </a>
         <Navbar />
-        <main>{children}</main>
+        <main id="main-content">{children}</main>
       </body>
     </html>
   );

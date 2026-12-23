@@ -34,6 +34,7 @@ export function SelectedWorks() {
   const rafRef = useRef<number>(0);
   const lastTimeRef = useRef<number>(0);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const lastTriggerRef = useRef<HTMLButtonElement | null>(null);
 
   const filtered =
@@ -91,6 +92,21 @@ export function SelectedWorks() {
         setSelectedProject(null);
         lastTriggerRef.current?.focus();
       }
+      if (e.key === "Tab" && dialogRef.current) {
+        const items = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>("a, button")
+        ).filter((el) => !el.hasAttribute("disabled"));
+        if (items.length === 0) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -116,7 +132,7 @@ export function SelectedWorks() {
     >
       <Container grid className="gap-y-8">
         <div className="col-span-4 md:col-span-8 lg:col-span-3 flex flex-col gap-3">
-          <p className="font-mono text-[0.8125rem] text-ink-3">02 / Dự án</p>
+          <p className="font-mono text-[0.8125rem] text-ink-3">Dự án</p>
           <h2 className="font-display text-[clamp(1.75rem,1.4rem+1.5vw,3rem)] font-medium leading-[1.18] tracking-[-0.015em] text-ink">
             Dự án tiêu biểu
           </h2>
@@ -126,31 +142,36 @@ export function SelectedWorks() {
         </div>
 
         <div className="col-span-4 md:col-span-8 lg:col-span-9 flex flex-col gap-8">
-          <div
-            role="group"
-            aria-label="Lọc dự án theo danh mục"
-            className="flex flex-wrap gap-2"
-          >
-            {CATEGORIES.map((category) => {
-              const pressed = activeCategory === category;
-              return (
-                <button
-                  key={category}
-                  type="button"
-                  aria-pressed={pressed}
-                  onClick={() => setActiveCategory(category)}
-                  className={[
-                    "min-h-11 rounded-sm border px-4 font-mono text-[0.8125rem] leading-[1.5] tracking-[0.01em]",
-                    "transition-colors duration-[160ms]",
-                    pressed
-                      ? "border-ink bg-ink text-paper"
-                      : "border-line bg-transparent text-ink-2 hover:border-line-strong hover:text-ink",
-                  ].join(" ")}
-                >
-                  {category}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div
+              role="group"
+              aria-label="Lọc dự án theo danh mục"
+              className="flex flex-wrap gap-2"
+            >
+              {CATEGORIES.map((category) => {
+                const pressed = activeCategory === category;
+                return (
+                  <button
+                    key={category}
+                    type="button"
+                    aria-pressed={pressed}
+                    onClick={() => setActiveCategory(category)}
+                    className={[
+                      "min-h-11 rounded-sm border px-4 font-mono text-[0.8125rem] leading-[1.5] tracking-[0.01em]",
+                      "transition-colors duration-[160ms]",
+                      pressed
+                        ? "border-ink bg-ink text-paper"
+                        : "border-line bg-transparent text-ink-2 hover:border-line-strong hover:text-ink",
+                    ].join(" ")}
+                  >
+                    {category}
+                  </button>
+                );
+              })}
+            </div>
+            <p aria-live="polite" className="font-mono text-[0.8125rem] text-ink-3">
+              {filtered.length} dự án
+            </p>
           </div>
 
           <ul className="border-t border-line">
@@ -214,7 +235,7 @@ export function SelectedWorks() {
                     </span>
 
                     {/* Static preview for touch / coarse pointer devices */}
-                    <div className="mt-2 aspect-[4/3] w-full max-w-[320px] border border-line bg-surface lg:hidden">
+                    <div className="mt-2 aspect-[4/3] w-full md:max-w-[440px] border border-line bg-surface lg:hidden">
                       <img
                         src={project.previewImage}
                         alt={`Xem trước ${project.title}`}
@@ -262,7 +283,10 @@ export function SelectedWorks() {
             className="fixed inset-0 bg-ink/35"
           />
 
-          <div className="relative z-10 flex h-full w-full max-w-[640px] flex-col overflow-y-auto border-l border-line bg-paper p-6 md:p-10">
+          <div
+            ref={dialogRef}
+            className="relative z-10 flex h-full w-full max-w-[640px] flex-col overflow-y-auto border-l border-line bg-paper p-6 md:p-10"
+          >
             <div className="flex items-start justify-between gap-4 border-b border-line pb-6">
               <div>
                 <p className="font-mono text-[0.8125rem] text-ink-3">
@@ -338,15 +362,18 @@ export function SelectedWorks() {
                 <span>Xem demo</span>
                 <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
               </a>
-              <a
-                href={selectedProject.repoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-11 items-center gap-2 rounded-sm border border-line-strong px-5 font-body text-[0.9375rem] font-medium text-ink transition-colors duration-[160ms] hover:bg-sunken"
-              >
-                <span>Mã nguồn</span>
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </a>
+              {selectedProject.repoUrl &&
+                !selectedProject.repoUrl.includes("github.com/example") && (
+                  <a
+                    href={selectedProject.repoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-11 items-center gap-2 rounded-sm border border-line-strong px-5 font-body text-[0.9375rem] font-medium text-ink transition-colors duration-[160ms] hover:bg-sunken"
+                  >
+                    <span>Mã nguồn</span>
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
             </div>
           </div>
         </div>

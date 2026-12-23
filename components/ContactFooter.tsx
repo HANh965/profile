@@ -26,7 +26,7 @@ export function ContactFooter() {
     >
       <Container grid className="gap-y-8">
         <div className="col-span-4 md:col-span-8 lg:col-span-3 flex flex-col gap-3">
-          <p className="font-mono text-[0.8125rem] text-ink-3">05 / Liên hệ</p>
+          <p className="font-mono text-[0.8125rem] text-ink-3">Liên hệ</p>
           <h2 className="font-display text-[clamp(1.75rem,1.4rem+1.5vw,3rem)] font-medium leading-[1.18] tracking-[-0.015em] text-ink">
             Trao đổi công việc
           </h2>
@@ -47,7 +47,7 @@ export function ContactFooter() {
             </a>
 
             <Button variant="secondary" size="md" onClick={handleCopy}>
-              <span className="inline-flex items-center gap-2">
+              <span aria-live="polite" className="inline-flex items-center gap-2">
                 {copied ? (
                   <>
                     <Check className="h-4 w-4 text-accent" aria-hidden="true" />
@@ -63,32 +63,37 @@ export function ContactFooter() {
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 pt-2">
-            <a
-              href={PROFILE.github}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-body text-[0.9375rem] font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
-            >
-              <span>GitHub</span>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            </a>
-            <a
-              href={PROFILE.linkedin}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 font-body text-[0.9375rem] font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
-            >
-              <span>LinkedIn</span>
-              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-            </a>
-          </div>
+          {(PROFILE.github || PROFILE.linkedin) && (
+            <div className="flex flex-wrap items-center gap-6 pt-2">
+              {PROFILE.github && (
+                <a
+                  href={PROFILE.github}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-body text-[0.9375rem] font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
+                >
+                  <span>GitHub</span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
+              {PROFILE.linkedin && (
+                <a
+                  href={PROFILE.linkedin}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-body text-[0.9375rem] font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
+                >
+                  <span>LinkedIn</span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </Container>
 
-      <Container className="mt-16 border-t border-line pt-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between font-mono text-[0.8125rem] text-ink-3">
+      <Container className="mt-16 border-t border-line pt-6 font-mono text-[0.8125rem] text-ink-3">
         <span>© 2026 {PROFILE.fullName}</span>
-        <span>Editorial Minimalism · Light mode</span>
       </Container>
     </footer>
   );
