@@ -2,48 +2,57 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowDown, ArrowUpRight, User } from "lucide-react";
-import { KatiaTopBar, type InfoTab } from "@/components/KatiaTopBar";
-import { FlowerNavBadge } from "@/components/FlowerNavBadge";
+import {
+  ArrowDown,
+  ArrowUpRight,
+  Check,
+  Copy,
+  Mail,
+  User,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import { EditorialTopBar, type InfoTab } from "@/components/EditorialTopBar";
+import { TrailRuler } from "@/components/TrailRuler";
 import { ProjectDemoModal } from "@/components/ProjectDemoModal";
 import { InfoOverlayModal } from "@/components/InfoOverlayModal";
-import { StaticBotanicalBackdrop } from "@/components/StaticBotanicalBackdrop";
 import { gardenAudio } from "@/lib/gardenAudio";
+import type { ProjectedHotspot } from "@/components/SpiralRotunda3D";
 import {
   OPENING_SANCTUARY_BIOME,
   PROFILE,
   SELECTED_WORKS,
+  SKILL_GROUPS,
 } from "@/data/portfolio";
 
-const KatiaMeadowScene = dynamic(
-  () => import("@/components/KatiaMeadowScene"),
+const SpiralRotunda3D = dynamic(
+  () => import("@/components/SpiralRotunda3D"),
   { ssr: false }
 );
 
-function supportsWebGL(): boolean {
-  try {
-    const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
-  } catch {
-    return false;
-  }
-}
-
 export function GardenPortfolio() {
-  // stationIndex: 0 = Opening Profile Sanctuary, 1..7 = SELECTED_WORKS[0..6]
+  // stationFloat ∈ [0 .. 8]:
+  //   0     = Opening Intro & Bio Snapshot
+  //   1..7  = 7 Ascending Spiral Projects
+  //   8     = On-Page Profile, Skills & Contact Finale under the Top Oculus
+  const [stationFloat, setStationFloat] = useState(0);
   const [stationIndex, setStationIndex] = useState(0);
-  const [introOpacity, setIntroOpacity] = useState(1);
   const [demoProjectIdx, setDemoProjectIdx] = useState<number | null>(null);
   const [infoTab, setInfoTab] = useState<InfoTab | null>(null);
   const [audioOn, setAudioOn] = useState(false);
-  const [staticFallback, setStaticFallback] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
 
-  const cursorRingRef = useRef<HTMLDivElement>(null);
+  const hotspotWrapRef = useRef<HTMLDivElement>(null);
+  const hotspotProjectIdxRef = useRef(0);
 
   const projectCount = SELECTED_WORKS.length; // 7
-  const totalStations = projectCount + 1;     // 8 (0..7)
+  const profileStation = projectCount + 1;    // 8
+  const totalStations = projectCount + 2;     // 9 (0..8)
+
+  const projectIndex = Math.max(0, Math.min(projectCount - 1, stationIndex - 1));
   const activeProject =
-    stationIndex >= 1
+    stationIndex >= 1 && stationIndex <= projectCount
       ? SELECTED_WORKS[stationIndex - 1] ?? SELECTED_WORKS[0]
       : null;
 
@@ -54,9 +63,7 @@ export function GardenPortfolio() {
 
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const evaluate = () => {
-      setStaticFallback(reduced.matches || !supportsWebGL());
-    };
+    const evaluate = () => setReducedMotion(reduced.matches);
     evaluate();
     reduced.addEventListener("change", evaluate);
     return () => {
@@ -65,34 +72,30 @@ export function GardenPortfolio() {
     };
   }, []);
 
-  // Sync stationIndex & smooth Profile Intro fade with native long-path scroll
   useEffect(() => {
     const onScroll = () => {
       const max = Math.max(
         1,
         document.documentElement.scrollHeight - window.innerHeight
       );
-      const stationFloat =
-        Math.min(1, Math.max(0, window.scrollY / max)) * projectCount;
-      const nearest = Math.min(
-        projectCount,
-        Math.max(0, Math.round(stationFloat))
-      );
+      const u = Math.min(1, Math.max(0, window.scrollY / max));
+      const sf = u * profileStation;
+      setStationFloat(sf);
+
+      const nearestStation = Math.min(profileStation, Math.max(0, Math.round(sf)));
       setStationIndex((prev) => {
-        if (prev !== nearest) {
-          gardenAudio.playHover(nearest);
-          return nearest;
+        if (prev !== nearestStation) {
+          gardenAudio.playHover(nearestStation);
+          return nearestStation;
         }
         return prev;
       });
-      // Fade opening profile intro card smoothly between stationFloat 0.0 -> 0.52
-      setIntroOpacity(Math.max(0, Math.min(1, 1 - stationFloat / 0.52)));
     };
 
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [projectCount]);
+  }, [profileStation]);
 
   const scrollToStation = useCallback(
     (targetStation: number) => {
@@ -102,13 +105,13 @@ export function GardenPortfolio() {
         1,
         document.documentElement.scrollHeight - window.innerHeight
       );
-      const targetScrollY = (wrapped / projectCount) * max;
+      const targetScrollY = (wrapped / profileStation) * max;
       window.scrollTo({
         top: targetScrollY,
-        behavior: staticFallback ? "auto" : "smooth",
+        behavior: reducedMotion ? "auto" : "smooth",
       });
     },
-    [projectCount, staticFallback, totalStations]
+    [profileStation, reducedMotion, totalStations]
   );
 
   const jumpToProject = useCallback(
@@ -123,7 +126,6 @@ export function GardenPortfolio() {
     [projectCount, scrollToStation]
   );
 
-  // Left/Right keyboard navigation along the 8 garden stations
   useEffect(() => {
     if (anyModalOpen) return;
 
@@ -137,6 +139,7 @@ export function GardenPortfolio() {
       } else if (
         e.key === "Enter" &&
         stationIndex >= 1 &&
+        stationIndex <= projectCount &&
         document.activeElement === document.body
       ) {
         gardenAudio.playBloom(stationIndex - 1);
@@ -146,61 +149,7 @@ export function GardenPortfolio() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [anyModalOpen, scrollToStation, stationIndex]);
-
-  // Subtle spring-lagged botanical pointer ring
-  useEffect(() => {
-    if (staticFallback) return;
-    if (!window.matchMedia("(pointer: fine)").matches) return;
-
-    const ring = cursorRingRef.current;
-    if (!ring) return;
-
-    let tx = window.innerWidth / 2;
-    let ty = window.innerHeight / 2;
-    let cx = tx;
-    let cy = ty;
-    let visible = false;
-    let raf = 0;
-    let last = performance.now();
-
-    const onMove = (e: PointerEvent) => {
-      tx = e.clientX;
-      ty = e.clientY;
-      const overUi =
-        e.target instanceof Element &&
-        Boolean(e.target.closest("a, button, [role='dialog']"));
-      visible = !overUi;
-      ring.style.opacity = visible ? "1" : "0";
-    };
-
-    const onLeave = () => {
-      visible = false;
-      ring.style.opacity = "0";
-    };
-
-    const loop = (now: number) => {
-      const dt = Math.min((now - last) / 1000, 0.05);
-      last = now;
-      const ease = 1 - Math.exp(-11 * dt);
-      cx += (tx - cx) * ease;
-      cy += (ty - cy) * ease;
-      if (visible) {
-        ring.style.transform = `translate3d(${cx}px, ${cy}px, 0) translate(-50%, -50%)`;
-      }
-      raf = requestAnimationFrame(loop);
-    };
-
-    window.addEventListener("pointermove", onMove, { passive: true });
-    document.addEventListener("pointerleave", onLeave);
-    raf = requestAnimationFrame(loop);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerleave", onLeave);
-    };
-  }, [staticFallback]);
+  }, [anyModalOpen, projectCount, scrollToStation, stationIndex]);
 
   const handleToggleAudio = async () => {
     const next = await gardenAudio.setEnabled(!audioOn);
@@ -212,257 +161,384 @@ export function GardenPortfolio() {
     setDemoProjectIdx(idx);
   }, []);
 
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText(PROFILE.email);
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2200);
+    } catch {
+      window.location.href = `mailto:${PROFILE.email}`;
+    }
+  };
+
+  const handleHotspotFrame = useCallback((hs: ProjectedHotspot) => {
+    const el = hotspotWrapRef.current;
+    if (!el) return;
+    if (!hs.visible) {
+      el.style.opacity = "0";
+      el.style.pointerEvents = "none";
+      return;
+    }
+    hotspotProjectIdxRef.current = hs.projectIndex;
+    el.style.transform = `translate3d(${hs.x.toFixed(1)}px, ${hs.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+    el.style.opacity = "1";
+    el.style.pointerEvents = "auto";
+  }, []);
+
   const modalProject =
     demoProjectIdx !== null
       ? SELECTED_WORKS[demoProjectIdx] ?? SELECTED_WORKS[0]
       : null;
 
+  // Smooth opacities across 00 (Opening), 01..07 (Projects), 08 (On-Page Profile & Contact Finale)
+  const introOpacity = reducedMotion
+    ? stationIndex === 0
+      ? 1
+      : 0
+    : Math.max(0, Math.min(1, 1 - stationFloat / 0.45));
+
+  const distFromFloor = Math.abs(stationFloat - stationIndex);
+  const chapterTitleOpacity =
+    activeProject && !anyModalOpen
+      ? reducedMotion
+        ? 1
+        : Math.max(0, Math.min(1, 1 - Math.max(0, distFromFloor - 0.22) / 0.26))
+      : 0;
+
+  const profileFinaleOpacity = reducedMotion
+    ? stationIndex === profileStation
+      ? 1
+      : 0
+    : Math.max(0, Math.min(1, (stationFloat - (profileStation - 0.55)) / 0.42));
+
   return (
     <div className="relative w-full">
-      {/* Fixed 3D Living Floral Forest Meadow (or Reduced-Motion Static Biome) */}
-      {staticFallback ? (
-        <StaticBotanicalBackdrop
-          project={activeProject ?? SELECTED_WORKS[0]}
-        />
-      ) : (
-        <KatiaMeadowScene
-          modalOpen={anyModalOpen}
-          onOpenProjectByIndex={handleOpenProjectByIndex}
-        />
-      )}
-
-      {/* Subtle Katia-style spring pointer ring */}
-      <div
-        ref={cursorRingRef}
-        aria-hidden="true"
-        style={{
-          opacity: 0,
-          borderColor: currentBiome.uiAccent,
-        }}
-        className="pointer-events-none fixed left-0 top-0 z-20 hidden h-9 w-9 rounded-full border transition-opacity duration-[200ms] lg:flex items-center justify-center"
-      >
-        <span
-          className="h-1 w-1 rounded-full"
-          style={{ backgroundColor: currentBiome.uiAccent }}
-        />
-      </div>
-
-      {/* 1-Line Top Bar */}
-      <KatiaTopBar
-        audioOn={audioOn}
-        onToggleAudio={handleToggleAudio}
-        onOpenInfo={(t) => setInfoTab(t)}
-        accentColor={currentBiome.uiAccent}
+      {/* 360° Golden-Hour Guggenheim Spiral Rotunda & Kinetic Rings Helix */}
+      <SpiralRotunda3D
+        stationIndex={stationIndex}
+        totalStations={totalStations}
+        modalOpen={anyModalOpen}
+        onOpenProject={handleOpenProjectByIndex}
+        onHotspotFrame={handleHotspotFrame}
       />
 
-      {/* STATION 00: Opening Profile Sanctuary Introduction (airily framed in upper sky, leaving center flower path open!) */}
+      {/* Subtle 35mm Cinema Film Grain + Warm Golden Vignette */}
+      <div aria-hidden="true" className="cinema-vignette pointer-events-none fixed inset-0 z-10" />
+      <div aria-hidden="true" className="cinema-grain pointer-events-none fixed inset-0 z-10" />
+
+      {/* Clear Top Bar: Hải Anh | Dự án (7) · Hồ sơ · Liên hệ */}
+      <EditorialTopBar
+        onOpenProjects={() => setInfoTab("projects")}
+        onGoProfile={() => scrollToStation(profileStation)}
+        onGoTop={() => scrollToStation(0)}
+      />
+
+      {/* STATION 00 OPENING: Clear Profile Snapshot + Core Stack + Direct CTAs */}
       {introOpacity > 0.02 && !anyModalOpen && (
         <section
           aria-label="Giới thiệu Hải Anh"
           style={{
             opacity: introOpacity,
-            transform: `translate3d(0, ${(1 - introOpacity) * -26}px, 0)`,
+            transform: `translate3d(0, ${(1 - introOpacity) * -18}px, 0)`,
             pointerEvents: introOpacity > 0.35 ? "auto" : "none",
           }}
-          className="fixed inset-x-0 top-[13vh] z-20 mx-auto flex max-w-[780px] flex-col items-center px-6 text-center select-text"
+          className="fixed inset-0 z-20 flex flex-col items-center justify-center px-6 text-center select-text"
         >
-          <p className="inline-flex items-center gap-2 border border-ink/15 bg-paper/75 px-3.5 py-1 font-mono text-[0.75rem] tracking-[0.04em] text-ink-2">
-            <span>{PROFILE.fullName.toUpperCase()}</span>
-            <span style={{ color: currentBiome.uiAccent }} aria-hidden="true">
-              ✻
-            </span>
-            <span>CREATIVE &amp; FULL-STACK DEVELOPER</span>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 -z-10"
+            style={{
+              background:
+                "radial-gradient(ellipse 52% 44% at 50% 48%, rgba(247, 241, 229, 0.84) 0%, rgba(247, 241, 229, 0.44) 50%, rgba(247, 241, 229, 0) 82%)",
+            }}
+          />
+
+          <p className="relative font-mono text-[0.75rem] tracking-[0.1em] text-accent uppercase">
+            {PROFILE.fullName} · {PROFILE.availability}
           </p>
 
-          <h1 className="mt-4 text-balance font-display text-[clamp(2rem,1.4rem+2.5vw,3.625rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">
-            Thiết kế &amp; xây dựng không gian web giàu cảm xúc, hiệu năng cao.
+          <h1 className="relative mt-3 max-w-[17ch] text-balance font-display text-[clamp(2.2rem,1.35rem+3.4vw,4.2rem)] font-semibold leading-[1.06] tracking-[-0.025em] text-ink">
+            Thiết kế &amp; xây dựng trải nghiệm web giàu cảm xúc.
           </h1>
 
-          <p className="mt-3.5 max-w-[56ch] font-body text-[0.96875rem] leading-[1.65] text-ink-2">
-            Kết hợp kiến trúc Next.js / TypeScript vững chắc, tương tác 3D WebGL
-            mượt 60fps và tư duy thẩm mỹ biên tập cho thương hiệu, showroom số
-            và nền tảng trực tuyến.
+          <p className="relative mt-3.5 max-w-[50ch] font-body text-[0.9375rem] leading-[1.58] text-ink">
+            Lập trình viên Creative &amp; Full-stack chuyên kết hợp{" "}
+            <strong className="font-medium">Next.js / TypeScript</strong>, đồ họa{" "}
+            <strong className="font-medium">Three.js / WebGL 60fps</strong> và thẩm mỹ
+            biên tập cho thương hiệu &amp; sản phẩm số.
           </p>
-
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 font-mono text-[0.75rem] text-ink-2">
-            <span className="border border-ink/15 bg-paper/75 px-2.5 py-1">
-              Next.js · TypeScript · Tailwind v4
-            </span>
-            <span className="border border-ink/15 bg-paper/75 px-2.5 py-1">
-              Three.js · Custom GLSL Shaders
-            </span>
-            <span className="border border-ink/15 bg-paper/75 px-2.5 py-1">
-              Editorial UI &amp; Web Security
-            </span>
-          </div>
 
           <div
             data-ui-control="true"
-            className="mt-6 flex flex-wrap items-center justify-center gap-3"
+            className="relative mt-6 flex flex-wrap items-center justify-center gap-3"
           >
             <button
               type="button"
               onClick={() => scrollToStation(1)}
-              style={{ backgroundColor: currentBiome.uiAccent }}
-              className="inline-flex h-11 items-center gap-2 rounded-sm px-5 font-body text-[0.875rem] font-medium text-on-accent transition-opacity duration-[160ms] hover:opacity-90"
+              className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 font-body text-[0.875rem] font-medium text-on-accent transition-opacity duration-[160ms] hover:opacity-90"
             >
-              <span>Dạo lối hoa xem 7 dự án</span>
+              <span>Khám phá 7 dự án</span>
               <ArrowDown className="h-4 w-4" aria-hidden="true" />
             </button>
 
             <button
               type="button"
-              onClick={() => setInfoTab("about")}
-              className="inline-flex h-11 items-center gap-2 rounded-sm border border-ink/25 bg-paper/80 px-4 font-body text-[0.875rem] font-medium text-ink transition-colors duration-[160ms] hover:bg-paper"
+              onClick={() => scrollToStation(profileStation)}
+              className="inline-flex h-11 items-center gap-2 rounded-full border border-ink/25 bg-[#FCFBF8]/90 px-5 font-body text-[0.875rem] font-medium text-ink transition-colors duration-[160ms] hover:border-ink hover:bg-[#FCFBF8]"
             >
               <User className="h-4 w-4" aria-hidden="true" />
-              <span>Hồ sơ &amp; Liên hệ</span>
+              <span>Xem Hồ sơ &amp; Kỹ năng</span>
             </button>
           </div>
         </section>
       )}
 
-      {/* Screen-reader live region when walking into project stations 01..07 */}
-      {activeProject && (
-        <div className="sr-only" aria-live="polite">
-          <h2>
-            Dự án {activeProject.index} trên 07: {activeProject.title} —{" "}
-            {activeProject.biome.flowerVi}
+      {/* STATIONS 01..07: Crisp Warm-Paper Museum Placard on Left */}
+      {activeProject && chapterTitleOpacity > 0.02 && !anyModalOpen && (
+        <section
+          aria-live="polite"
+          style={{
+            opacity: chapterTitleOpacity,
+            transform: `translate3d(0, ${(1 - chapterTitleOpacity) * 14}px, 0)`,
+            pointerEvents: chapterTitleOpacity > 0.35 ? "auto" : "none",
+          }}
+          className="fixed left-6 top-[16vh] z-20 max-w-[min(calc(100vw-3rem),25rem)] border border-ink/12 bg-[#F7F2E8]/92 p-5 text-left backdrop-blur-[4px] select-text md:left-12 md:top-[18vh] md:p-6 lg:left-16"
+        >
+          <div className="inline-flex items-center gap-3">
+            <span
+              style={{
+                borderColor: activeProject.biome.uiAccent,
+                color: activeProject.biome.uiAccent,
+              }}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border font-mono text-[0.75rem] font-medium"
+            >
+              {activeProject.index}
+            </span>
+            <span className="font-mono text-[0.72rem] tracking-[0.1em] text-ink-2 uppercase">
+              {activeProject.category} · {activeProject.year}
+            </span>
+          </div>
+
+          <h2
+            style={{ color: activeProject.biome.uiAccent }}
+            className="mt-3 font-display text-[clamp(2.1rem,1.35rem+2.6vw,3.4rem)] font-semibold leading-[1.05] tracking-[-0.025em]"
+          >
+            {activeProject.horizonTitle}
           </h2>
-          <p>{activeProject.summary}</p>
-        </div>
+
+          <p className="mt-3 max-w-[36ch] font-body text-[0.9375rem] leading-[1.58] text-ink">
+            {activeProject.summary}
+          </p>
+        </section>
       )}
 
-      {/* Left & Right Scalloped Flower Navigation Badges */}
-      <div className="fixed left-4 top-1/2 z-30 -translate-y-1/2 md:left-10 lg:left-14">
-        <FlowerNavBadge
-          direction="prev"
-          onClick={() => scrollToStation(stationIndex - 1)}
-          accentColor={currentBiome.uiAccent}
-          label="Lùi về trạm trước trên lối hoa"
-        />
-      </div>
+      {/* STATION 08 FINALE: Full On-Page Profile, 3 Skill Columns & 1-Click Contact directly under Top Oculus! */}
+      {profileFinaleOpacity > 0.02 && !anyModalOpen && (
+        <section
+          id="ho-so"
+          aria-label="Hồ sơ, kỹ năng và liên hệ Hải Anh"
+          style={{
+            opacity: profileFinaleOpacity,
+            transform: `translate3d(0, ${(1 - profileFinaleOpacity) * 20}px, 0)`,
+            pointerEvents: profileFinaleOpacity > 0.35 ? "auto" : "none",
+          }}
+          className="fixed inset-0 z-20 flex items-center justify-center px-5 py-20 sm:px-8"
+        >
+          <div
+            data-ui-control="true"
+            className="max-h-[82vh] w-full max-w-[920px] overflow-y-auto border border-ink/15 bg-[#F8F4EB]/94 p-6 text-left shadow-lg backdrop-blur-[6px] sm:p-8 md:p-10"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink/12 pb-6">
+              <div>
+                <p className="font-mono text-[0.75rem] tracking-[0.08em] text-accent uppercase">
+                  08 / 08 — HỒ SƠ &amp; LIÊN HỆ
+                </p>
+                <h2 className="mt-2 font-display text-[clamp(1.75rem,1.2rem+2vw,2.6rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">
+                  {PROFILE.fullName} — Creative &amp; Full-stack Developer
+                </h2>
+                <p className="mt-2.5 max-w-[60ch] font-body text-[0.9375rem] leading-[1.6] text-ink-2">
+                  Xây dựng sản phẩm web trọn gói từ kiến trúc hệ thống Next.js /
+                  TypeScript, bảo mật ứng dụng cho tới đồ họa WebGL 60fps và trải
+                  nghiệm biên tập chỉn chu trên mọi thiết bị.
+                </p>
+              </div>
 
-      <div className="fixed right-4 top-1/2 z-30 -translate-y-1/2 md:right-10 lg:right-14">
-        <FlowerNavBadge
-          direction="next"
-          onClick={() => scrollToStation(stationIndex + 1)}
-          accentColor={currentBiome.uiAccent}
-          label="Tiến tới trạm tiếp theo trên lối hoa"
-        />
-      </div>
-
-      {/* Bottom Center Garden Path Station Bar */}
-      <div
-        data-ui-control="true"
-        className="fixed inset-x-0 bottom-5 z-30 flex flex-col items-center gap-3 px-4 md:bottom-7"
-      >
-        {activeProject ? (
-          <div className="flex flex-wrap items-center justify-center gap-3 border border-line bg-paper/92 px-4 py-2.5 sm:px-5">
-            <div className="flex items-center gap-2.5 text-left">
-              <span
-                className="h-2.5 w-2.5 shrink-0 rounded-full border border-ink/20"
-                style={{ backgroundColor: activeProject.biome.petalPrimary }}
-                aria-hidden="true"
-              />
-              <span className="font-mono text-[0.75rem] text-ink-3">
-                {activeProject.index}/07 · {activeProject.biome.flowerVi}
-              </span>
-              <span
-                className="hidden sm:inline text-line-strong"
-                aria-hidden="true"
+              <button
+                type="button"
+                onClick={() => setInfoTab("projects")}
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 border border-ink/20 bg-[#FCFBF8] px-4 font-body text-[0.8125rem] font-medium text-ink transition-colors duration-[160ms] hover:border-ink"
               >
-                |
-              </span>
-              <span className="hidden sm:inline font-body text-[0.875rem] font-medium text-ink">
-                {activeProject.horizonTitle}
-              </span>
+                <span>Danh mục 7 dự án</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleOpenProjectByIndex(stationIndex - 1)}
-              style={{ backgroundColor: activeProject.biome.uiAccent }}
-              className="inline-flex h-9 items-center gap-1.5 rounded-sm px-3.5 font-body text-[0.8125rem] font-medium text-on-accent transition-opacity duration-[160ms] hover:opacity-90"
-            >
-              <span>Xem Demo &amp; Chi tiết</span>
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        ) : (
-          <div className="border border-line bg-paper/88 px-4 py-2 font-mono text-[0.75rem] text-ink-2">
-            Cuộn chậm dọc lối đi ở giữa để dạo qua 7 mùa hoa &amp; dự án ↓
-          </div>
-        )}
+            {/* 3 Skill Columns from data/portfolio.ts */}
+            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-3">
+              {SKILL_GROUPS.map((group) => (
+                <div key={group.title}>
+                  <h3 className="font-mono text-[0.75rem] font-medium tracking-[0.06em] text-accent uppercase">
+                    {group.title}
+                  </h3>
+                  <ul className="mt-2.5 space-y-1.5 font-body text-[0.875rem] text-ink">
+                    {group.items.map((skill) => (
+                      <li key={skill} className="leading-[1.5]">
+                        · {skill}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
 
-        {/* 8 Trail Waypoint Dots (00 Profile + 01..07 Projects) */}
+            {/* Direct 1-Click Contact Strip */}
+            <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-ink/12 pt-5">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleCopyEmail}
+                  className="inline-flex h-11 items-center gap-2 bg-accent px-5 font-body text-[0.875rem] font-medium text-on-accent transition-opacity duration-[160ms] hover:opacity-90"
+                >
+                  {copiedEmail ? (
+                    <>
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                      <span>Đã copy {PROFILE.email}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" aria-hidden="true" />
+                      <span>Copy email: {PROFILE.email}</span>
+                    </>
+                  )}
+                </button>
+
+                <a
+                  href={`mailto:${PROFILE.email}`}
+                  className="inline-flex h-11 items-center gap-2 border border-ink/20 bg-[#FCFBF8] px-4 font-body text-[0.875rem] font-medium text-ink transition-colors duration-[160ms] hover:border-ink"
+                >
+                  <Mail className="h-4 w-4" aria-hidden="true" />
+                  <span>Gửi mail ngay</span>
+                </a>
+              </div>
+
+              <div className="flex items-center gap-4 font-mono text-[0.8125rem] text-ink-2">
+                {PROFILE.github && (
+                  <a
+                    href={PROFILE.github}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:text-ink hover:underline"
+                  >
+                    <span>GitHub</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => scrollToStation(0)}
+                  className="inline-flex min-h-11 items-center text-ink-2 hover:text-ink"
+                >
+                  ↑ Về đầu trang
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* GLOWING 3D-PROJECTED HOTSPOT PIN on active Exhibit (Stations 01..07) */}
+      {!anyModalOpen && (
         <div
-          role="tablist"
-          aria-label="Hành trình 8 trạm: Giới thiệu và 7 khu vườn dự án"
-          className="flex items-center gap-2"
+          ref={hotspotWrapRef}
+          data-ui-control="true"
+          style={{ opacity: 0, pointerEvents: "none" }}
+          className="fixed left-0 top-0 z-20 hidden transition-opacity duration-[220ms] md:block"
         >
           <button
             type="button"
-            role="tab"
-            aria-selected={stationIndex === 0}
-            aria-label="Cổng vườn: Giới thiệu Hải Anh"
-            title="Cổng vườn · Giới thiệu Hải Anh"
-            onClick={() => scrollToStation(0)}
-            className="group flex h-6 w-6 items-center justify-center"
+            onClick={() => handleOpenProjectByIndex(hotspotProjectIdxRef.current)}
+            aria-label={
+              activeProject
+                ? `Mở Live Demo ${activeProject.horizonTitle}`
+                : "Mở Live Demo dự án"
+            }
+            className="group inline-flex h-11 items-center gap-2.5 rounded-full border border-ink/25 bg-[#FCFBF8]/92 pl-3 pr-4 text-ink shadow-md backdrop-blur-[2px] transition-all duration-[200ms] hover:scale-105 hover:border-ink hover:bg-[#FCFBF8]"
           >
-            <span
-              style={{
-                backgroundColor:
-                  stationIndex === 0
-                    ? currentBiome.uiAccent
-                    : "rgba(252, 251, 248, 0.75)",
-                borderColor: currentBiome.uiAccent,
-              }}
-              className={[
-                "block rounded-full border transition-all duration-[240ms]",
-                stationIndex === 0
-                  ? "h-2.5 w-6"
-                  : "h-2 w-2 group-hover:scale-125",
-              ].join(" ")}
+            <span className="relative flex h-5 w-5 items-center justify-center">
+              <span
+                style={{ borderColor: currentBiome.uiAccent }}
+                className="cinema-ring-pulse absolute inset-0 rounded-full border"
+              />
+              <span
+                style={{ backgroundColor: currentBiome.uiAccent }}
+                className="h-2 w-2 rounded-full"
+              />
+            </span>
+            <span className="font-body text-[0.8125rem] font-medium">
+              Xem Live Demo
+            </span>
+            <ArrowUpRight
+              className="h-3.5 w-3.5 opacity-75 transition-transform duration-[180ms] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              aria-hidden="true"
             />
           </button>
-
-          {SELECTED_WORKS.map((item, idx) => {
-            const st = idx + 1;
-            const active = stationIndex === st;
-            return (
-              <button
-                key={item.slug}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={`${item.index}: ${item.title} (${item.biome.flowerVi})`}
-                title={`${item.index} · ${item.biome.flowerVi} — ${item.horizonTitle}`}
-                onClick={() => scrollToStation(st)}
-                className="group flex h-6 w-6 items-center justify-center"
-              >
-                <span
-                  style={{
-                    backgroundColor: active
-                      ? currentBiome.uiAccent
-                      : "rgba(252, 251, 248, 0.75)",
-                    borderColor: currentBiome.uiAccent,
-                  }}
-                  className={[
-                    "block rounded-full border transition-all duration-[240ms]",
-                    active ? "h-2.5 w-6" : "h-2 w-2 group-hover:scale-125",
-                  ].join(" ")}
-                />
-              </button>
-            );
-          })}
         </div>
+      )}
+
+      {/* Minimal Mobile Demo Button */}
+      {activeProject && !anyModalOpen && (
+        <div
+          data-ui-control="true"
+          className="fixed bottom-16 left-1/2 z-30 -translate-x-1/2 md:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => handleOpenProjectByIndex(projectIndex)}
+            style={{ backgroundColor: activeProject.biome.uiAccent }}
+            className="inline-flex h-11 items-center gap-2 rounded-full px-5 font-body text-[0.875rem] font-medium text-on-accent shadow-sm"
+          >
+            <span>Xem Live Demo</span>
+            <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {/* Vertical Chapter Dots (00 -> 01..07 -> 08 Hồ sơ) */}
+      <TrailRuler
+        stationIndex={stationIndex}
+        accentColor={currentBiome.uiAccent}
+        onSelectStation={scrollToStation}
+      />
+
+      {/* Bottom-Right Single Circular Sound Button */}
+      <div
+        data-ui-control="true"
+        className="fixed bottom-5 right-6 z-30 hidden sm:block md:bottom-7 md:right-10"
+      >
+        <button
+          type="button"
+          aria-pressed={audioOn}
+          aria-label={audioOn ? "Tắt âm thanh bảo tàng" : "Bật âm thanh bảo tàng"}
+          title={audioOn ? "Tắt âm thanh" : "Bật âm thanh"}
+          onClick={handleToggleAudio}
+          style={{
+            borderColor: audioOn ? currentBiome.uiAccent : undefined,
+            color: audioOn ? currentBiome.uiAccent : undefined,
+          }}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/25 bg-[#FCFBF8]/75 text-ink/80 transition-all duration-[200ms] hover:scale-105 hover:border-ink/50 hover:bg-[#FCFBF8]"
+        >
+          {audioOn ? (
+            <Volume2 className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <VolumeX className="h-4 w-4" aria-hidden="true" />
+          )}
+        </button>
       </div>
 
-      {/* Long, spacious native scroll runway (8 stations × 165vh = 1320vh) for calm, unhurried walking! */}
+      {/* Smooth 9-station scroll runway (9 stops × 140vh = 1260vh) */}
       <div aria-hidden="true" className="pointer-events-none relative z-0">
         {Array.from({ length: totalStations }, (_, idx) => (
-          <div key={idx} className="h-[165vh] w-full" />
+          <div key={idx} className="h-[140vh] w-full" />
         ))}
       </div>
 
@@ -483,10 +559,10 @@ export function GardenPortfolio() {
         totalCount={projectCount}
       />
 
-      {/* Top-bar Info Overlays: Dự án (7), Giới thiệu, Liên hệ */}
+      {/* Quick 7-Project Index Overlay */}
       <InfoOverlayModal
         tab={infoTab}
-        activeIndex={Math.max(0, stationIndex - 1)}
+        activeIndex={projectIndex}
         onChangeTab={(next) => setInfoTab(next)}
         onClose={() => setInfoTab(null)}
         onJumpToProject={jumpToProject}

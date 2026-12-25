@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowUpRight, Check, Copy, X } from "lucide-react";
 import { Button } from "@/components/Button";
-import type { InfoTab } from "@/components/KatiaTopBar";
+import type { InfoTab } from "@/components/EditorialTopBar";
 import {
   PROFILE,
   SELECTED_WORKS,
