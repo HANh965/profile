@@ -55,34 +55,6 @@ export interface ProjectItem {
   biome: FloralBiomeSpec;
 }
 
-function makeBiomePreviewSvg(
-  label: string,
-  headline: string,
-  sky: string,
-  hill: string,
-  grass: string,
-  petal: string,
-  accent: string
-): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" fill="none">
-    <rect width="640" height="400" fill="${sky}"/>
-    <path d="M0 245 Q130 140 240 215 T470 180 T640 225 L640 400 L0 400 Z" fill="${hill}" fill-opacity="0.55"/>
-    <rect y="250" width="640" height="150" fill="${grass}"/>
-    <path d="M270 400 L306 250 L334 250 L370 400 Z" fill="#F2EFE7" fill-opacity="0.88"/>
-    <circle cx="170" cy="300" r="9" fill="${petal}"/>
-    <circle cx="215" cy="332" r="7" fill="${petal}"/>
-    <circle cx="130" cy="346" r="8" fill="${petal}"/>
-    <circle cx="455" cy="296" r="9" fill="${petal}"/>
-    <circle cx="495" cy="336" r="8" fill="${petal}"/>
-    <circle cx="420" cy="350" r="7" fill="${petal}"/>
-    <rect x="24" y="24" width="592" height="352" stroke="${accent}" stroke-opacity="0.28" stroke-width="1.5"/>
-    <text x="44" y="58" font-family="monospace" font-size="14" fill="${accent}">${label}</text>
-    <text x="320" y="185" text-anchor="middle" font-family="Georgia, serif" font-size="34" font-weight="600" fill="${accent}">${headline}</text>
-    <text x="44" y="356" font-family="monospace" font-size="13" fill="#FCFBF8">VERCEL PRODUCTION DEPLOYMENT</text>
-  </svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
 export const OPENING_SANCTUARY_BIOME: FloralBiomeSpec = {
   flowerVi: "Vườn Xuân Khai Mở",
   botanicalName: "Hortus vernalis",
@@ -137,15 +109,7 @@ export const SELECTED_WORKS: ProjectItem[] = [
       "Tạo không gian ôn luyện trực quan, tốc độ phản hồi trang nhanh và trải nghiệm đọc dễ chịu cho học sinh chuyên Lý.",
     demoUrl: "https://vatly-mountix.vercel.app/",
     repoUrl: "https://github.com/HANh965",
-    previewImage: makeBiomePreviewSvg(
-      "01 / VATLY-MOUNTIX.VERCEL.APP",
-      "Hướng Tới VPhO",
-      "#F9ECEC",
-      "#DEC5C8",
-      "#5B7A4A",
-      "#F7B9C4",
-      "#43345B"
-    ),
+    previewImage: "/projects/01.webp",
     biome: {
       flowerVi: "Hoa Anh Đào",
       botanicalName: "Prunus serrulata",
@@ -189,15 +153,7 @@ export const SELECTED_WORKS: ProjectItem[] = [
       "Nâng tầm nhận diện thương hiệu trực tuyến của Shi Thái với trải nghiệm duyệt thực đơn nhanh, mượt trên di động.",
     demoUrl: "https://shushi-mountix.vercel.app/",
     repoUrl: "https://github.com/HANh965",
-    previewImage: makeBiomePreviewSvg(
-      "02 / SHUSHI-MOUNTIX.VERCEL.APP",
-      "Shi Thái",
-      "#FBF6E9",
-      "#DFD0AE",
-      "#5D7E45",
-      "#FFFDF7",
-      "#5C4520"
-    ),
+    previewImage: "/projects/02.webp",
     biome: {
       flowerVi: "Cúc Họa Mi Nắng Sớm",
       botanicalName: "Matricaria chamomilla",
@@ -241,15 +197,7 @@ export const SELECTED_WORKS: ProjectItem[] = [
       "Khắc họa rõ đẳng cấp dịch vụ sự kiện cao cấp và tối ưu tỷ lệ chuyển đổi khách hàng doanh nghiệp / agency tổ chức sự kiện.",
     demoUrl: "https://glam-mountix.vercel.app/",
     repoUrl: "https://github.com/HANh965",
-    previewImage: makeBiomePreviewSvg(
-      "03 / GLAM-MOUNTIX.VERCEL.APP",
-      "Glambot Việt Nam",
-      "#F0EFF9",
-      "#C5C3E0",
-      "#4B6E52",
-      "#8B84E8",
-      "#383A78"
-    ),
+    previewImage: "/projects/03.webp",
     biome: {
       flowerVi: "Diên Vĩ Tím Sương",
       botanicalName: "Iris sibirica",
@@ -293,15 +241,7 @@ export const SELECTED_WORKS: ProjectItem[] = [
       "Thiết lập bản sắc số sang trọng, nhất quán và đạt độ hoàn thiện thẩm mỹ chuẩn studio thiết kế đương đại.",
     demoUrl: "https://ansha-mountix.vercel.app/",
     repoUrl: "https://github.com/HANh965",
-    previewImage: makeBiomePreviewSvg(
-      "04 / ANSHA-MOUNTIX.VERCEL.APP",
-      "ANSHA Maison",
-      "#FAF1EB",
-      "#DDC3B5",
-      "#59754B",
-      "#FCE3D4",
-      "#613831"
-    ),
+    previewImage: "/projects/04.webp",
     biome: {
       flowerVi: "Mộc Lan Đồi Gió",
       botanicalName: "Magnolia stellata",
@@ -345,15 +285,7 @@ export const SELECTED_WORKS: ProjectItem[] = [
       "Mang lại ấn tượng thị giác mạnh mẽ cho khách hàng bất động sản cao cấp ngay từ giây đầu tiên truy cập.",
     demoUrl: "https://house-mountix.vercel.app/",
     repoUrl: "https://github.com/HANh965",
-    previewImage: makeBiomePreviewSvg(
-      "05 / HOUSE-MOUNTIX.VERCEL.APP",
-      "TeamColor Villa",
-      "#EEF3EE",
-      "#B8C8BC",
-      "#3E6445",
-      "#FCFBF8",
-      "#264432"
-    ),
+    previewImage: "/projects/05.webp",
     biome: {
       flowerVi: "Bạch Trà Rừng Rêu",
       botanicalName: "Camellia japonica",
@@ -397,15 +329,7 @@ export const SELECTED_WORKS: ProjectItem[] = [
       "Giúp đại lý giới thiệu đầy đủ danh mục xe và chính sách hậu mãi chính hãng, gia tăng lượng khách đặt lịch tư vấn.",
     demoUrl: "https://vinfast-mountix.vercel.app/",
     repoUrl: "https://github.com/HANh965",
-    previewImage: makeBiomePreviewSvg(
-      "06 / VINFAST-MOUNTIX.VERCEL.APP",
-      "VinFast Huy Hiệu",
-      "#ECF4F8",
-      "#B7CEDB",
-      "#436D56",
-      "#85BBE6",
-      "#24485C"
-    ),
+    previewImage: "/projects/06.webp",
     biome: {
       flowerVi: "Cẩm Tú Cầu Bên Hồ",
       botanicalName: "Hydrangea macrophylla",
@@ -449,15 +373,7 @@ export const SELECTED_WORKS: ProjectItem[] = [
       "Trở thành tác phẩm tiêu biểu thể hiện khả năng kết hợp thiết kế biên tập cao cấp và kỹ thuật frontend chuẩn Awwwards.",
     demoUrl: "https://awds-mountix.vercel.app/",
     repoUrl: "https://github.com/HANh965",
-    previewImage: makeBiomePreviewSvg(
-      "07 / AWDS-MOUNTIX.VERCEL.APP",
-      "Mộc An Atelier",
-      "#EEF3FA",
-      "#BCCCE0",
-      "#3E674D",
-      "#6BA5E8",
-      "#27435C"
-    ),
+    previewImage: "/projects/07.webp",
     biome: {
       flowerVi: "Lưu Ly Rừng Thông",
       botanicalName: "Myosotis sylvatica",
