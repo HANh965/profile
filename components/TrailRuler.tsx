@@ -1,6 +1,6 @@
 "use client";
 
-import { SELECTED_WORKS } from "@/data/portfolio";
+import { PROFILE, SELECTED_WORKS } from "@/data/portfolio";
 
 export interface TrailRulerProps {
   stationIndex: number;
@@ -9,8 +9,7 @@ export interface TrailRulerProps {
 }
 
 /**
- * Minimal vertical chapter indicator on the right edge:
- * 00 (Mở đầu) -> 01..07 (7 Dự án) -> 08 (Hồ sơ & Liên hệ).
+ * Minimal vertical dot navigation along the right edge (no numeric 00–08 prefixes).
  */
 export function TrailRuler({
   stationIndex,
@@ -18,19 +17,23 @@ export function TrailRuler({
   onSelectStation,
 }: TrailRulerProps) {
   const stations = [
-    { idx: 0, code: "00", label: "Mở đầu · Hải Anh" },
+    { idx: 0, key: "intro", label: `Mở đầu · ${PROFILE.fullName}` },
     ...SELECTED_WORKS.map((item, i) => ({
       idx: i + 1,
-      code: item.index,
-      label: `Dự án ${item.index}: ${item.title}`,
+      key: item.slug,
+      label: item.horizonTitle,
     })),
-    { idx: SELECTED_WORKS.length + 1, code: "08", label: "Hồ sơ & Liên hệ" },
+    {
+      idx: SELECTED_WORKS.length + 1,
+      key: "profile",
+      label: "Hồ sơ & Liên hệ",
+    },
   ];
 
   return (
     <aside
       data-ui-control="true"
-      aria-label="Điều hướng 9 chặng: Mở đầu, 7 dự án và Hồ sơ"
+      aria-label="Điều hướng các chặng triển lãm"
       className="fixed bottom-3 left-1/2 z-30 flex -translate-x-1/2 items-center sm:bottom-auto sm:left-auto sm:right-5 sm:top-1/2 sm:translate-x-0 sm:-translate-y-1/2 sm:flex-col md:right-9"
     >
       <div
@@ -42,27 +45,15 @@ export function TrailRuler({
           const active = stationIndex === st.idx;
           return (
             <button
-              key={st.code}
+              key={st.key}
               type="button"
               role="tab"
               aria-selected={active}
               aria-label={st.label}
               title={st.label}
               onClick={() => onSelectStation(st.idx)}
-              className="group relative flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center"
+              className="group relative flex h-11 w-11 items-center justify-center"
             >
-              <span
-                style={{ color: active ? accentColor : undefined }}
-                className={[
-                  "hidden sm:block absolute right-10 font-mono text-[0.7rem] tracking-[0.06em] transition-opacity duration-[200ms]",
-                  active
-                    ? "opacity-95 font-medium"
-                    : "opacity-0 text-ink-2 group-hover:opacity-80",
-                ].join(" ")}
-              >
-                {st.code}
-              </span>
-
               <span className="relative flex h-5 w-5 items-center justify-center">
                 {active && (
                   <span
@@ -75,10 +66,10 @@ export function TrailRuler({
                     backgroundColor: active ? accentColor : undefined,
                   }}
                   className={[
-                    "block rounded-full transition-all duration-[220ms]",
+                    "block h-1.5 w-1.5 rounded-full transition-all duration-[220ms]",
                     active
-                      ? "h-1.5 w-1.5"
-                      : "h-1.5 w-1.5 bg-ink/35 group-hover:scale-125 group-hover:bg-ink",
+                      ? ""
+                      : "bg-ink/35 group-hover:scale-125 group-hover:bg-ink",
                   ].join(" ")}
                 />
               </span>

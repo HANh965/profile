@@ -79,13 +79,16 @@ export const OPENING_SANCTUARY_BIOME: FloralBiomeSpec = {
 };
 
 export const PROFILE = {
-  name: "HAI ANH",
-  fullName: "Hải Anh",
+  name: "NGUYỄN HẢI ANH",
+  fullName: "Nguyễn Hải Anh",
   role: "CREATIVE & FULL-STACK DEV",
   availability: "Sẵn sàng cho vị trí chính thức & dự án freelance",
-  email: "hello@mountix.dev",
+  email: "anhnhhe194412@gmail.com",
+  phone: "0986349613",
+  phoneDisplay: "0986 349 613",
+  zaloUrl: "https://zalo.me/0986349613",
   github: "https://github.com/HANh965",
-  linkedin: "https://linkedin.com",
+  linkedin: "",
 };
 
 export const SELECTED_WORKS: ProjectItem[] = [

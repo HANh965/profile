@@ -27,9 +27,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Hải Anh — Creative & Full-stack Developer",
+  title: "Nguyễn Hải Anh — Creative & Full-stack Developer",
   description:
-    "Khu vườn 7 mùa hoa tương tác 3D trưng bày 7 dự án thực tế: Hướng Tới VPhO, Shi Thái, Glambot Việt Nam, ANSHA Maison, TeamColor Villa, VinFast Huy Hiệu và Mộc An Atelier.",
+    "Portfolio tương tác 3D của Nguyễn Hải Anh — Creative & Full-stack Developer trưng bày các sản phẩm web Next.js, TypeScript và WebGL thực tế.",
 };
 
 export default function RootLayout({

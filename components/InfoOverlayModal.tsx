@@ -94,7 +94,7 @@ export function InfoOverlayModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Thông tin hồ sơ & danh mục 7 dự án"
+      aria-label="Thông tin hồ sơ & danh mục dự án"
       data-ui-control="true"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 md:p-8"
     >
@@ -102,19 +102,19 @@ export function InfoOverlayModal({
         type="button"
         aria-label="Đóng bảng thông tin"
         onClick={onClose}
-        className="fixed inset-0 bg-ink/30"
+        className="modal-backdrop-in fixed inset-0 bg-ink/22 backdrop-blur-[6px]"
       />
 
       <div
         ref={dialogRef}
-        className="relative z-10 flex max-h-[88dvh] w-full max-w-[920px] flex-col overflow-hidden border border-line bg-paper"
+        className="glass-panel-solid modal-panel-in relative z-10 flex max-h-[88dvh] w-full max-w-[920px] flex-col overflow-hidden rounded-[24px]"
       >
-        {/* Modal Header with Tab Switcher */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-5 py-4 md:px-8">
-          <div className="flex items-center gap-2">
+        {/* Modal Header with Soft Pill Tab Switcher */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-ink/[0.08] px-5 py-4 md:px-8">
+          <div className="flex items-center gap-1.5 rounded-full bg-paper/85 p-1 ring-1 ring-ink/8">
             {(
               [
-                ["projects", "Dự án (7)"],
+                ["projects", "Dự án"],
                 ["about", "Giới thiệu"],
                 ["contact", "Liên hệ"],
               ] as const
@@ -126,10 +126,10 @@ export function InfoOverlayModal({
                   type="button"
                   onClick={() => onChangeTab(key)}
                   className={[
-                    "min-h-10 rounded-sm border px-3.5 font-body text-[0.875rem] font-medium transition-colors duration-[160ms]",
+                    "min-h-9 rounded-full px-4 font-body text-[0.875rem] font-medium transition-all duration-[200ms]",
                     active
-                      ? "border-ink bg-ink text-paper"
-                      : "border-line text-ink-2 hover:border-ink hover:text-ink",
+                      ? "bg-ink text-paper shadow-xs"
+                      : "text-ink-2 hover:text-ink",
                   ].join(" ")}
                 >
                   {label}
@@ -142,10 +142,10 @@ export function InfoOverlayModal({
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="inline-flex h-10 items-center gap-1.5 rounded-sm border border-line-strong px-3.5 font-mono text-[0.75rem] text-ink hover:bg-sunken"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-paper/80 px-4 font-mono text-[0.75rem] text-ink ring-1 ring-ink/10 transition-all duration-[200ms] hover:bg-surface hover:ring-ink/25 active:scale-[0.96]"
           >
             <X className="h-4 w-4" aria-hidden="true" />
-            <span>Quay lại vườn</span>
+            <span>Đóng</span>
           </button>
         </div>
 
@@ -155,8 +155,8 @@ export function InfoOverlayModal({
             <div className="flex flex-col gap-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="font-body text-[0.9375rem] text-ink-2">
-                  Chọn một dự án để lướt khu vườn tới loài hoa tương ứng hoặc mở
-                  thẳng Live Demo.
+                  Chọn một dự án để di chuyển tới tầng triển lãm tương ứng hoặc
+                  mở thẳng Live Demo.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {CATEGORIES.map((c) => {
@@ -168,10 +168,10 @@ export function InfoOverlayModal({
                         aria-pressed={pressed}
                         onClick={() => setCategory(c)}
                         className={[
-                          "min-h-9 rounded-sm border px-3 font-mono text-[0.75rem] transition-colors duration-[160ms]",
+                          "min-h-9 rounded-full px-3.5 font-mono text-[0.75rem] transition-all duration-[200ms]",
                           pressed
-                            ? "border-ink bg-ink text-paper"
-                            : "border-line text-ink-2 hover:border-ink hover:text-ink",
+                            ? "bg-ink text-paper shadow-xs"
+                            : "bg-paper/80 text-ink-2 ring-1 ring-ink/8 hover:bg-surface hover:text-ink",
                         ].join(" ")}
                       >
                         {c}
@@ -181,7 +181,7 @@ export function InfoOverlayModal({
                 </div>
               </div>
 
-              <ul className="border-t border-line">
+              <ul className="divide-y divide-ink/[0.08]">
                 {filtered.map((project) => {
                   const fullIdx = SELECTED_WORKS.findIndex(
                     (w) => w.slug === project.slug
@@ -190,7 +190,7 @@ export function InfoOverlayModal({
                   return (
                     <li
                       key={project.slug}
-                      className="flex flex-col justify-between gap-3 border-b border-line py-4 sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
                     >
                       <button
                         type="button"
@@ -201,30 +201,24 @@ export function InfoOverlayModal({
                         className="group flex flex-1 items-start gap-4 text-left"
                       >
                         <span
-                          className="mt-1.5 h-3 w-3 shrink-0 rounded-full border border-ink/20"
+                          className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
                           style={{
-                            backgroundColor: project.biome.petalPrimary,
+                            backgroundColor: project.biome.uiAccent,
                           }}
                           aria-hidden="true"
                         />
                         <div>
                           <div className="flex flex-wrap items-center gap-2 font-mono text-[0.75rem] text-ink-3">
-                            <span>{project.index}</span>
-                            <span>·</span>
-                            <span style={{ color: project.biome.uiAccent }}>
-                              {project.biome.flowerVi}
-                            </span>
-                            <span>·</span>
                             <span>
-                              {project.category} ({project.year})
+                              {project.category} · {project.year}
                             </span>
                             {isCurrent && (
-                              <span className="border border-line bg-sunken px-1.5 py-0.5 text-[0.6875rem] text-ink">
-                                Đang ngắm
+                              <span className="rounded-full bg-accent/12 px-2 py-0.5 text-[0.6875rem] font-medium text-accent">
+                                Đang xem
                               </span>
                             )}
                           </div>
-                          <h3 className="mt-1 font-display text-[1.1875rem] font-medium text-ink transition-transform duration-[240ms] group-hover:translate-x-1.5">
+                          <h3 className="mt-1 font-display text-[1.1875rem] font-medium text-ink transition-transform duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-1.5">
                             {project.title}
                           </h3>
                           <p className="mt-0.5 font-body text-[0.875rem] text-ink-2">
@@ -233,14 +227,14 @@ export function InfoOverlayModal({
                         </div>
                       </button>
 
-                      <div className="flex shrink-0 items-center gap-2 pl-7 sm:pl-0">
+                      <div className="flex shrink-0 items-center gap-2 pl-6 sm:pl-0">
                         <button
                           type="button"
                           onClick={() => {
                             onClose();
                             onJumpToProject(fullIdx, true);
                           }}
-                          className="inline-flex h-10 items-center gap-1.5 rounded-sm border border-line-strong px-3.5 font-mono text-[0.75rem] text-ink hover:bg-sunken"
+                          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-paper/85 px-4 font-mono text-[0.75rem] text-ink ring-1 ring-ink/12 transition-all duration-[200ms] hover:-translate-y-0.5 hover:bg-surface hover:ring-ink/25 active:scale-[0.97]"
                         >
                           <span>Mở Demo</span>
                           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -266,14 +260,17 @@ export function InfoOverlayModal({
                 <p className="font-body text-[1rem] leading-[1.7] text-ink-2">
                   Tôi tập trung xây dựng các ứng dụng web nhanh, rõ ràng từ
                   schema dữ liệu và phân quyền API cho tới từng chuyển động
-                  shader 60fps trên trình duyệt. Mỗi khu vườn trong portfolio
-                  này đại diện cho một bài toán thực tế đã giải quyết.
+                  shader 60fps trên trình duyệt. Mỗi tầng triển lãm trong
+                  portfolio này đại diện cho một bài toán thực tế đã giải quyết.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-8 border-t border-line pt-8 sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-6 border-t border-ink/[0.08] pt-7 sm:grid-cols-3">
                 {SKILL_GROUPS.map((group) => (
-                  <div key={group.title} className="flex flex-col gap-3">
+                  <div
+                    key={group.title}
+                    className="flex flex-col gap-3 rounded-[18px] bg-paper/70 p-4"
+                  >
                     <h4 className="font-mono text-[0.75rem] text-ink-3">
                       {group.title}
                     </h4>
@@ -336,25 +333,29 @@ export function InfoOverlayModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-6">
+                <a
+                  href={`tel:${PROFILE.phone}`}
+                  className="inline-flex min-h-11 items-center gap-1.5 font-mono text-[0.9375rem] font-medium text-ink underline underline-offset-4 hover:text-accent"
+                >
+                  <span>SĐT: {PROFILE.phoneDisplay}</span>
+                </a>
+                <a
+                  href={PROFILE.zaloUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1.5 font-body text-[0.9375rem] font-medium text-accent underline underline-offset-4 hover:opacity-75"
+                >
+                  <span>Zalo ({PROFILE.phoneDisplay})</span>
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                </a>
                 {PROFILE.github && (
                   <a
                     href={PROFILE.github}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-body text-[0.9375rem] font-medium text-ink underline underline-offset-4 hover:opacity-70"
+                    className="inline-flex min-h-11 items-center gap-1.5 font-body text-[0.9375rem] font-medium text-ink underline underline-offset-4 hover:opacity-70"
                   >
                     <span>GitHub</span>
-                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                  </a>
-                )}
-                {PROFILE.linkedin && (
-                  <a
-                    href={PROFILE.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 font-body text-[0.9375rem] font-medium text-ink underline underline-offset-4 hover:opacity-70"
-                  >
-                    <span>LinkedIn</span>
                     <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </a>
                 )}
