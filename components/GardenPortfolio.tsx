@@ -5,10 +5,7 @@ import dynamic from "next/dynamic";
 import {
   ArrowDown,
   ArrowUpRight,
-  Check,
-  Copy,
-  Mail,
-  User,
+  Calendar,
   Volume2,
   VolumeX,
 } from "lucide-react";
@@ -16,13 +13,13 @@ import { EditorialTopBar, type InfoTab } from "@/components/EditorialTopBar";
 import { TrailRuler } from "@/components/TrailRuler";
 import { ProjectDemoModal } from "@/components/ProjectDemoModal";
 import { InfoOverlayModal } from "@/components/InfoOverlayModal";
+import { SanctuaryBookingSection } from "@/components/SanctuaryBookingSection";
 import { gardenAudio } from "@/lib/gardenAudio";
 import type { ProjectedHotspot } from "@/components/SpiralRotunda3D";
 import {
   OPENING_SANCTUARY_BIOME,
   PROFILE,
   SELECTED_WORKS,
-  SKILL_GROUPS,
 } from "@/data/portfolio";
 
 const SpiralRotunda3D = dynamic(
@@ -40,7 +37,6 @@ export function GardenPortfolio() {
   const [demoProjectIdx, setDemoProjectIdx] = useState<number | null>(null);
   const [infoTab, setInfoTab] = useState<InfoTab | null>(null);
   const [audioOn, setAudioOn] = useState(false);
-  const [copiedEmail, setCopiedEmail] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   const hotspotWrapRef = useRef<HTMLDivElement>(null);
@@ -161,16 +157,6 @@ export function GardenPortfolio() {
     setDemoProjectIdx(idx);
   }, []);
 
-  const handleCopyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText(PROFILE.email);
-      setCopiedEmail(true);
-      setTimeout(() => setCopiedEmail(false), 2200);
-    } catch {
-      window.location.href = `mailto:${PROFILE.email}`;
-    }
-  };
-
   const handleHotspotFrame = useCallback((hs: ProjectedHotspot) => {
     const el = hotspotWrapRef.current;
     if (!el) return;
@@ -190,26 +176,56 @@ export function GardenPortfolio() {
       ? SELECTED_WORKS[demoProjectIdx] ?? SELECTED_WORKS[0]
       : null;
 
-  // Smooth opacities across 00 (Opening), 01..07 (Projects), 08 (On-Page Profile & Contact Finale)
+  // Smooth eased opacities across 00 (Opening), 01..07 (Projects), 08 (On-Page Profile & Contact Finale)
+  const smoothstep = (x: number) => {
+    const c = Math.max(0, Math.min(1, x));
+    return c * c * (3 - 2 * c);
+  };
+
   const introOpacity = reducedMotion
     ? stationIndex === 0
       ? 1
       : 0
-    : Math.max(0, Math.min(1, 1 - stationFloat / 0.45));
+    : smoothstep(1 - stationFloat / 0.24);
+
+  // Subtle cue while the ground-floor ivory-stone entrance doors swing open (0.18 -> 0.62)
+  const entryCueOpacity = reducedMotion
+    ? 0
+    : Math.min(
+        smoothstep((stationFloat - 0.16) / 0.14),
+        smoothstep((0.64 - stationFloat) / 0.14)
+      );
 
   const distFromFloor = Math.abs(stationFloat - stationIndex);
+  const entryClearFade =
+    stationFloat < 1 ? smoothstep((stationFloat - 0.66) / 0.24) : 1;
+  const doorClearFade =
+    stationFloat > projectCount
+      ? smoothstep((projectCount + 0.22 - stationFloat) / 0.16)
+      : 1;
   const chapterTitleOpacity =
     activeProject && !anyModalOpen
       ? reducedMotion
         ? 1
-        : Math.max(0, Math.min(1, 1 - Math.max(0, distFromFloor - 0.22) / 0.26))
+        : smoothstep(1 - Math.max(0, distFromFloor - 0.2) / 0.28) *
+          entryClearFade *
+          doorClearFade
       : 0;
 
+  // Subtle cue while the 3D walnut double doors swing open (stationFloat 7.12 -> 7.68)
+  const doorCueOpacity = reducedMotion
+    ? 0
+    : Math.min(
+        smoothstep((stationFloat - (projectCount + 0.08)) / 0.16),
+        smoothstep((projectCount + 0.66 - stationFloat) / 0.16)
+      );
+
+  // Reveal Profile + Hotel Booking Sanctuary right AFTER stepping across the open doorway
   const profileFinaleOpacity = reducedMotion
     ? stationIndex === profileStation
       ? 1
       : 0
-    : Math.max(0, Math.min(1, (stationFloat - (profileStation - 0.55)) / 0.42));
+    : smoothstep((stationFloat - (profileStation - 0.34)) / 0.26);
 
   return (
     <div className="relative w-full">
@@ -226,224 +242,174 @@ export function GardenPortfolio() {
       <div aria-hidden="true" className="cinema-vignette pointer-events-none fixed inset-0 z-10" />
       <div aria-hidden="true" className="cinema-grain pointer-events-none fixed inset-0 z-10" />
 
-      {/* Clear Top Bar: Hải Anh | Dự án (7) · Hồ sơ · Liên hệ */}
+      {/* Clear Top Bar: Nguyễn Hải Anh | Dự án · Hồ sơ · Liên hệ */}
       <EditorialTopBar
         onOpenProjects={() => setInfoTab("projects")}
         onGoProfile={() => scrollToStation(profileStation)}
         onGoTop={() => scrollToStation(0)}
       />
 
-      {/* STATION 00 OPENING: Clear Profile Snapshot + Core Stack + Direct CTAs */}
+      {/* OPENING SPLIT HERO (Left editorial card + Right 3D Arched Entrance Doors ajar 10°) */}
       {introOpacity > 0.02 && !anyModalOpen && (
         <section
-          aria-label="Giới thiệu Hải Anh"
+          aria-label={`Giới thiệu ${PROFILE.fullName}`}
           style={{
             opacity: introOpacity,
-            transform: `translate3d(0, ${(1 - introOpacity) * -18}px, 0)`,
+            transform: `translate3d(${(1 - introOpacity) * -20}px, 0, 0)`,
             pointerEvents: introOpacity > 0.35 ? "auto" : "none",
           }}
-          className="fixed inset-0 z-20 flex flex-col items-center justify-center px-6 text-center select-text"
+          className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center px-5 pt-20 pb-12 md:justify-start md:px-12 lg:px-16"
         >
           <div
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-0 -z-10"
-            style={{
-              background:
-                "radial-gradient(ellipse 52% 44% at 50% 48%, rgba(247, 241, 229, 0.84) 0%, rgba(247, 241, 229, 0.44) 50%, rgba(247, 241, 229, 0) 82%)",
-            }}
-          />
-
-          <p className="relative font-mono text-[0.75rem] tracking-[0.1em] text-accent uppercase">
-            {PROFILE.fullName} · {PROFILE.availability}
-          </p>
-
-          <h1 className="relative mt-3 max-w-[17ch] text-balance font-display text-[clamp(2.2rem,1.35rem+3.4vw,4.2rem)] font-semibold leading-[1.06] tracking-[-0.025em] text-ink">
-            Thiết kế &amp; xây dựng trải nghiệm web giàu cảm xúc.
-          </h1>
-
-          <p className="relative mt-3.5 max-w-[50ch] font-body text-[0.9375rem] leading-[1.58] text-ink">
-            Lập trình viên Creative &amp; Full-stack chuyên kết hợp{" "}
-            <strong className="font-medium">Next.js / TypeScript</strong>, đồ họa{" "}
-            <strong className="font-medium">Three.js / WebGL 60fps</strong> và thẩm mỹ
-            biên tập cho thương hiệu &amp; sản phẩm số.
-          </p>
-
-          <div
             data-ui-control="true"
-            className="relative mt-6 flex flex-wrap items-center justify-center gap-3"
+            className="glass-panel pointer-events-auto w-full max-w-[33.5rem] rounded-[28px] p-6 text-left select-text sm:p-8 lg:p-9"
           >
-            <button
-              type="button"
-              onClick={() => scrollToStation(1)}
-              className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 font-body text-[0.875rem] font-medium text-on-accent transition-opacity duration-[160ms] hover:opacity-90"
-            >
-              <span>Khám phá 7 dự án</span>
-              <ArrowDown className="h-4 w-4" aria-hidden="true" />
-            </button>
+            <div className="inline-flex items-center gap-2 rounded-full bg-accent/10 px-3 py-1 font-mono text-[0.7rem] font-medium tracking-[0.06em] text-accent uppercase">
+              <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+              <span>{PROFILE.fullName} · Hà Nội · Nhận dự án</span>
+            </div>
 
-            <button
-              type="button"
-              onClick={() => scrollToStation(profileStation)}
-              className="inline-flex h-11 items-center gap-2 rounded-full border border-ink/25 bg-[#FCFBF8]/90 px-5 font-body text-[0.875rem] font-medium text-ink transition-colors duration-[160ms] hover:border-ink hover:bg-[#FCFBF8]"
-            >
-              <User className="h-4 w-4" aria-hidden="true" />
-              <span>Xem Hồ sơ &amp; Kỹ năng</span>
-            </button>
+            <h1 className="mt-4 text-balance font-display text-[clamp(2rem,1.25rem+2.5vw,3.25rem)] font-semibold leading-[1.07] tracking-[-0.025em] text-ink">
+              Thiết kế &amp; xây dựng trải nghiệm web giàu cảm xúc.
+            </h1>
+
+            <p className="mt-3.5 max-w-[46ch] font-body text-[0.9375rem] leading-[1.64] text-ink-2">
+              Lập trình viên Creative &amp; Full-stack chuyên kết hợp{" "}
+              <strong className="font-medium text-ink">Next.js / TypeScript</strong>,
+              đồ họa <strong className="font-medium text-ink">Three.js WebGL 60fps</strong>{" "}
+              và thẩm mỹ biên tập cho thương hiệu &amp; sản phẩm số.
+            </p>
+
+            {/* 3 Quick Capability Highlights */}
+            <dl className="mt-5 grid grid-cols-3 gap-3 border-y border-ink/[0.08] py-3.5">
+              <div>
+                <dt className="font-body text-[0.8125rem] font-medium text-ink">
+                  Web App Next.js
+                </dt>
+                <dd className="mt-0.5 font-mono text-[0.68rem] text-ink-3">
+                  App Router · TS
+                </dd>
+              </div>
+              <div>
+                <dt className="font-body text-[0.8125rem] font-medium text-ink">
+                  Đồ họa 3D WebGL
+                </dt>
+                <dd className="mt-0.5 font-mono text-[0.68rem] text-ink-3">
+                  Three.js · 60fps
+                </dd>
+              </div>
+              <div>
+                <dt className="font-body text-[0.8125rem] font-medium text-ink">
+                  Tối ưu &amp; Bảo mật
+                </dt>
+                <dd className="mt-0.5 font-mono text-[0.68rem] text-ink-3">
+                  SEO · OWASP
+                </dd>
+              </div>
+            </dl>
+
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => scrollToStation(1)}
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 font-body text-[0.9rem] font-medium text-on-accent shadow-[0_10px_24px_-10px_rgba(47,75,57,0.55)] transition-all duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-accent-hover active:translate-y-0 active:scale-[0.97]"
+              >
+                <span>Bước vào triển lãm</span>
+                <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => scrollToStation(profileStation)}
+                className="inline-flex h-12 items-center gap-2 rounded-full bg-surface/90 px-5 font-body text-[0.9rem] font-medium text-ink ring-1 ring-ink/12 transition-all duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:bg-surface hover:ring-ink/25 active:translate-y-0 active:scale-[0.97]"
+              >
+                <Calendar className="h-4 w-4" aria-hidden="true" />
+                <span>Đặt lịch ngay</span>
+              </button>
+            </div>
+
+            <p className="mt-5 inline-flex items-center gap-2 font-mono text-[0.7rem] tracking-[0.06em] text-ink-3 uppercase">
+              <span className="h-px w-5 bg-ink/30" aria-hidden="true" />
+              <span>Cuộn xuống để mở cửa vào triển lãm</span>
+            </p>
           </div>
         </section>
       )}
 
-      {/* STATIONS 01..07: Crisp Warm-Paper Museum Placard on Left */}
+      {/* ENTRANCE PORTAL CUE: Visible while the 3D stone & moss-bronze entrance doors swing open */}
+      {entryCueOpacity > 0.02 && !anyModalOpen && (
+        <div
+          aria-hidden="true"
+          style={{
+            opacity: entryCueOpacity,
+            transform: `translate3d(-50%, ${(1 - entryCueOpacity) * 10}px, 0)`,
+          }}
+          className="glass-panel pointer-events-none fixed bottom-9 left-1/2 z-20 inline-flex items-center gap-2 rounded-full px-4 py-2 font-mono text-[0.72rem] tracking-[0.06em] text-ink uppercase"
+        >
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          <span>Mở cổng bước vào triển lãm</span>
+          <ArrowDown className="h-3.5 w-3.5 text-accent" />
+        </div>
+      )}
+
+      {/* STATIONS 01..07: Warm Frosted Glass Card on Left (rounded-[24px], zero hard borders) */}
       {activeProject && chapterTitleOpacity > 0.02 && !anyModalOpen && (
         <section
           aria-live="polite"
           style={{
             opacity: chapterTitleOpacity,
-            transform: `translate3d(0, ${(1 - chapterTitleOpacity) * 14}px, 0)`,
+            transform: `translate3d(0, ${(1 - chapterTitleOpacity) * 16}px, 0) scale(${0.97 + chapterTitleOpacity * 0.03})`,
             pointerEvents: chapterTitleOpacity > 0.35 ? "auto" : "none",
           }}
-          className="fixed left-6 top-[16vh] z-20 max-w-[min(calc(100vw-3rem),25rem)] border border-ink/12 bg-[#F7F2E8]/92 p-5 text-left backdrop-blur-[4px] select-text md:left-12 md:top-[18vh] md:p-6 lg:left-16"
+          className="glass-panel fixed left-6 top-[16vh] z-20 max-w-[min(calc(100vw-3rem),25.5rem)] rounded-[24px] p-6 text-left select-text md:left-12 md:top-[18vh] md:p-7 lg:left-16"
         >
-          <div className="inline-flex items-center gap-3">
+          <div className="inline-flex items-center gap-2.5">
             <span
-              style={{
-                borderColor: activeProject.biome.uiAccent,
-                color: activeProject.biome.uiAccent,
-              }}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full border font-mono text-[0.75rem] font-medium"
-            >
-              {activeProject.index}
-            </span>
-            <span className="font-mono text-[0.72rem] tracking-[0.1em] text-ink-2 uppercase">
+              style={{ backgroundColor: activeProject.biome.uiAccent }}
+              className="inline-block h-2 w-2 rounded-full"
+              aria-hidden="true"
+            />
+            <span className="font-mono text-[0.72rem] tracking-[0.09em] text-ink-2 uppercase">
               {activeProject.category} · {activeProject.year}
             </span>
           </div>
 
           <h2
             style={{ color: activeProject.biome.uiAccent }}
-            className="mt-3 font-display text-[clamp(2.1rem,1.35rem+2.6vw,3.4rem)] font-semibold leading-[1.05] tracking-[-0.025em]"
+            className="mt-3.5 font-display text-[clamp(2rem,1.35rem+2.4vw,3.15rem)] font-semibold leading-[1.08] tracking-[-0.02em]"
           >
             {activeProject.horizonTitle}
           </h2>
 
-          <p className="mt-3 max-w-[36ch] font-body text-[0.9375rem] leading-[1.58] text-ink">
+          <p className="mt-3 max-w-[36ch] font-body text-[0.9375rem] leading-[1.64] text-ink-2">
             {activeProject.summary}
           </p>
         </section>
       )}
 
-      {/* STATION 08 FINALE: Full On-Page Profile, 3 Skill Columns & 1-Click Contact directly under Top Oculus! */}
-      {profileFinaleOpacity > 0.02 && !anyModalOpen && (
-        <section
-          id="ho-so"
-          aria-label="Hồ sơ, kỹ năng và liên hệ Hải Anh"
+      {/* DOORWAY TRANSITION CUE: Visible only while the 3D walnut double doors swing open */}
+      {doorCueOpacity > 0.02 && !anyModalOpen && (
+        <div
+          aria-hidden="true"
           style={{
-            opacity: profileFinaleOpacity,
-            transform: `translate3d(0, ${(1 - profileFinaleOpacity) * 20}px, 0)`,
-            pointerEvents: profileFinaleOpacity > 0.35 ? "auto" : "none",
+            opacity: doorCueOpacity,
+            transform: `translate3d(-50%, ${(1 - doorCueOpacity) * 10}px, 0)`,
           }}
-          className="fixed inset-0 z-20 flex items-center justify-center px-5 py-20 sm:px-8"
+          className="glass-panel pointer-events-none fixed bottom-9 left-1/2 z-20 inline-flex items-center gap-2 rounded-full px-4 py-2 font-mono text-[0.72rem] tracking-[0.06em] text-ink uppercase"
         >
-          <div
-            data-ui-control="true"
-            className="max-h-[82vh] w-full max-w-[920px] overflow-y-auto border border-ink/15 bg-[#F8F4EB]/94 p-6 text-left shadow-lg backdrop-blur-[6px] sm:p-8 md:p-10"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ink/12 pb-6">
-              <div>
-                <p className="font-mono text-[0.75rem] tracking-[0.08em] text-accent uppercase">
-                  08 / 08 — HỒ SƠ &amp; LIÊN HỆ
-                </p>
-                <h2 className="mt-2 font-display text-[clamp(1.75rem,1.2rem+2vw,2.6rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">
-                  {PROFILE.fullName} — Creative &amp; Full-stack Developer
-                </h2>
-                <p className="mt-2.5 max-w-[60ch] font-body text-[0.9375rem] leading-[1.6] text-ink-2">
-                  Xây dựng sản phẩm web trọn gói từ kiến trúc hệ thống Next.js /
-                  TypeScript, bảo mật ứng dụng cho tới đồ họa WebGL 60fps và trải
-                  nghiệm biên tập chỉn chu trên mọi thiết bị.
-                </p>
-              </div>
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          <span>Mở cửa vào Hồ sơ &amp; Đặt lịch</span>
+          <ArrowDown className="h-3.5 w-3.5 text-accent" />
+        </div>
+      )}
 
-              <button
-                type="button"
-                onClick={() => setInfoTab("projects")}
-                className="inline-flex h-10 shrink-0 items-center gap-1.5 border border-ink/20 bg-[#FCFBF8] px-4 font-body text-[0.8125rem] font-medium text-ink transition-colors duration-[160ms] hover:border-ink"
-              >
-                <span>Danh mục 7 dự án</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* 3 Skill Columns from data/portfolio.ts */}
-            <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-3">
-              {SKILL_GROUPS.map((group) => (
-                <div key={group.title}>
-                  <h3 className="font-mono text-[0.75rem] font-medium tracking-[0.06em] text-accent uppercase">
-                    {group.title}
-                  </h3>
-                  <ul className="mt-2.5 space-y-1.5 font-body text-[0.875rem] text-ink">
-                    {group.items.map((skill) => (
-                      <li key={skill} className="leading-[1.5]">
-                        · {skill}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-
-            {/* Direct 1-Click Contact Strip */}
-            <div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-ink/12 pt-5">
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={handleCopyEmail}
-                  className="inline-flex h-11 items-center gap-2 bg-accent px-5 font-body text-[0.875rem] font-medium text-on-accent transition-opacity duration-[160ms] hover:opacity-90"
-                >
-                  {copiedEmail ? (
-                    <>
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                      <span>Đã copy {PROFILE.email}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-4 w-4" aria-hidden="true" />
-                      <span>Copy email: {PROFILE.email}</span>
-                    </>
-                  )}
-                </button>
-
-                <a
-                  href={`mailto:${PROFILE.email}`}
-                  className="inline-flex h-11 items-center gap-2 border border-ink/20 bg-[#FCFBF8] px-4 font-body text-[0.875rem] font-medium text-ink transition-colors duration-[160ms] hover:border-ink"
-                >
-                  <Mail className="h-4 w-4" aria-hidden="true" />
-                  <span>Gửi mail ngay</span>
-                </a>
-              </div>
-
-              <div className="flex items-center gap-4 font-mono text-[0.8125rem] text-ink-2">
-                {PROFILE.github && (
-                  <a
-                    href={PROFILE.github}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-11 items-center gap-1 underline-offset-4 hover:text-ink hover:underline"
-                  >
-                    <span>GitHub</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                )}
-                <button
-                  type="button"
-                  onClick={() => scrollToStation(0)}
-                  className="inline-flex min-h-11 items-center text-ink-2 hover:text-ink"
-                >
-                  ↑ Về đầu trang
-                </button>
-              </div>
-            </div>
-          </div>
-        </section>
+      {/* STATION 08 FINALE: Private Sanctuary — Profile, Skills & Boutique Hotel Contact Booking */}
+      {profileFinaleOpacity > 0.02 && !anyModalOpen && (
+        <SanctuaryBookingSection
+          opacity={profileFinaleOpacity}
+          onOpenProjects={() => setInfoTab("projects")}
+          onGoTop={() => scrollToStation(0)}
+        />
       )}
 
       {/* GLOWING 3D-PROJECTED HOTSPOT PIN on active Exhibit (Stations 01..07) */}
@@ -452,7 +418,7 @@ export function GardenPortfolio() {
           ref={hotspotWrapRef}
           data-ui-control="true"
           style={{ opacity: 0, pointerEvents: "none" }}
-          className="fixed left-0 top-0 z-20 hidden transition-opacity duration-[220ms] md:block"
+          className="fixed left-0 top-0 z-20 hidden transition-opacity duration-[260ms] md:block"
         >
           <button
             type="button"
@@ -462,7 +428,7 @@ export function GardenPortfolio() {
                 ? `Mở Live Demo ${activeProject.horizonTitle}`
                 : "Mở Live Demo dự án"
             }
-            className="group inline-flex h-11 items-center gap-2.5 rounded-full border border-ink/25 bg-[#FCFBF8]/92 pl-3 pr-4 text-ink shadow-md backdrop-blur-[2px] transition-all duration-[200ms] hover:scale-105 hover:border-ink hover:bg-[#FCFBF8]"
+            className="glass-panel group inline-flex h-11 items-center gap-2.5 rounded-full pl-3.5 pr-4.5 text-ink transition-all duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] hover:bg-surface active:scale-[0.96]"
           >
             <span className="relative flex h-5 w-5 items-center justify-center">
               <span
@@ -478,7 +444,7 @@ export function GardenPortfolio() {
               Xem Live Demo
             </span>
             <ArrowUpRight
-              className="h-3.5 w-3.5 opacity-75 transition-transform duration-[180ms] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              className="h-3.5 w-3.5 opacity-75 transition-transform duration-[200ms] group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
               aria-hidden="true"
             />
           </button>
@@ -495,7 +461,7 @@ export function GardenPortfolio() {
             type="button"
             onClick={() => handleOpenProjectByIndex(projectIndex)}
             style={{ backgroundColor: activeProject.biome.uiAccent }}
-            className="inline-flex h-11 items-center gap-2 rounded-full px-5 font-body text-[0.875rem] font-medium text-on-accent shadow-sm"
+            className="inline-flex h-11 items-center gap-2 rounded-full px-5 font-body text-[0.875rem] font-medium text-on-accent shadow-md transition-transform active:scale-[0.97]"
           >
             <span>Xem Live Demo</span>
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -522,10 +488,9 @@ export function GardenPortfolio() {
           title={audioOn ? "Tắt âm thanh" : "Bật âm thanh"}
           onClick={handleToggleAudio}
           style={{
-            borderColor: audioOn ? currentBiome.uiAccent : undefined,
             color: audioOn ? currentBiome.uiAccent : undefined,
           }}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/25 bg-[#FCFBF8]/75 text-ink/80 transition-all duration-[200ms] hover:scale-105 hover:border-ink/50 hover:bg-[#FCFBF8]"
+          className="glass-panel inline-flex h-11 w-11 items-center justify-center rounded-full text-ink/80 transition-all duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:scale-105 hover:bg-surface active:scale-[0.95]"
         >
           {audioOn ? (
             <Volume2 className="h-4 w-4" aria-hidden="true" />
@@ -556,7 +521,6 @@ export function GardenPortfolio() {
             prev === null ? 0 : (prev + 1) % projectCount
           )
         }
-        totalCount={projectCount}
       />
 
       {/* Quick 7-Project Index Overlay */}
