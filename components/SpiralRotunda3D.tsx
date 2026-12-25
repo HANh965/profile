@@ -36,28 +36,28 @@ interface RotundaMood {
 }
 
 /**
- * Warm Golden-Hour Architectural Daylight Palettes — rich sandstone warmth & velvety shadow depth
- * inspired by Persepolis Reimagined's golden sunlight while staying anchored to DESIGN.md light mode.
+ * Airy Soft-Daylight Venetian Plaster Palettes — luminous warm parchment tones
+ * with gentle atmospheric bounce, never heavy or muddy.
  */
 const ROTUNDA_MOODS: RotundaMood[] = [
-  // 00: Ground Rotunda Atrium — Golden Sandstone Morning & Deep Moss
-  { fog: "#EFE7D9", sky: "#FCF6E8", water: "#C7CFC4", accent: "#2F4B39", sunTint: "#FFE7BE" },
+  // 00: Ground Rotunda Atrium — Soft Warm Plaster & Sage Water
+  { fog: "#F5F0E6", sky: "#FFFBF2", water: "#D3DCD3", accent: "#2F4B39", sunTint: "#FFF1D6" },
   // 01: Hướng Tới VPhO
-  { fog: "#EFE6DA", sky: "#FCF5E8", water: "#CBC7CE", accent: "#433863", sunTint: "#FFE5BA" },
+  { fog: "#F4EFE7", sky: "#FFFBF2", water: "#D6D4DC", accent: "#433863", sunTint: "#FFF0D4" },
   // 02: Shi Thái
-  { fog: "#F1E7D5", sky: "#FDF5E2", water: "#D6CCB6", accent: "#8C6239", sunTint: "#FFE0AC" },
+  { fog: "#F6F0E3", sky: "#FFFAEC", water: "#E1D9C6", accent: "#8C6239", sunTint: "#FFEDC9" },
   // 03: Glambot VN
-  { fog: "#EAE6EC", sky: "#F7F3FA", water: "#C4C6D2", accent: "#393E78", sunTint: "#F7ECDC" },
+  { fog: "#F1EFF5", sky: "#FAF8FE", water: "#D2D5E0", accent: "#393E78", sunTint: "#FAF3E8" },
   // 04: ANSHA Maison
-  { fog: "#F1E6D9", sky: "#FCF4E7", water: "#D7CCC0", accent: "#7A5248", sunTint: "#FFE4BE" },
+  { fog: "#F6EFE7", sky: "#FFFAF1", water: "#E1D8CE", accent: "#7A5248", sunTint: "#FFF0D6" },
   // 05: TeamColor Villa
-  { fog: "#E9ECE4", sky: "#F5F7EE", water: "#BFCEC3", accent: "#2F4B39", sunTint: "#F8F0D8" },
+  { fog: "#F0F4EE", sky: "#F9FCF7", water: "#CDDBD1", accent: "#2F4B39", sunTint: "#FBF5E4" },
   // 06: VinFast Huy Hiệu
-  { fog: "#E9ECF0", sky: "#F4F7FA", water: "#C1CFD9", accent: "#244C66", sunTint: "#F3F0E4" },
-  // 07: Mộc An Atelier (Top Golden Oculus)
-  { fog: "#F0E7D7", sky: "#FDF5E4", water: "#D3CCBC", accent: "#3B4A42", sunTint: "#FFE3B3" },
+  { fog: "#F0F3F7", sky: "#F9FBFE", water: "#CFDCE5", accent: "#244C66", sunTint: "#F7F5EC" },
+  // 07: Mộc An Atelier
+  { fog: "#F5F0E5", sky: "#FFFAEE", water: "#DDD7C9", accent: "#3B4A42", sunTint: "#FFEFCE" },
   // 08: Profile & Contact Top Oculus Sanctuary
-  { fog: "#F2ECE0", sky: "#FCF7EA", water: "#CCD4C8", accent: "#2F4B39", sunTint: "#FFE7BF" },
+  { fog: "#F6F1E8", sky: "#FFFBF2", water: "#D6DFD4", accent: "#2F4B39", sunTint: "#FFF1D6" },
 ];
 
 // Counter-clockwise upward Guggenheim spiral constants
@@ -134,6 +134,37 @@ function createSpiralHandrailGeometry(): THREE.TubeGeometry {
     pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
   }
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 140, 0.032, 8, false);
+}
+
+/** Smooth rounded rectangle THREE.Shape centered at (0,0) */
+function createRoundedRectShape(w: number, h: number, r: number): THREE.Shape {
+  const hw = w * 0.5;
+  const hh = h * 0.5;
+  const cr = Math.min(r, hw, hh);
+  const s = new THREE.Shape();
+  s.moveTo(-hw + cr, -hh);
+  s.lineTo(hw - cr, -hh);
+  s.quadraticCurveTo(hw, -hh, hw, -hh + cr);
+  s.lineTo(hw, hh - cr);
+  s.quadraticCurveTo(hw, hh, hw - cr, hh);
+  s.lineTo(-hw + cr, hh);
+  s.quadraticCurveTo(-hw, hh, -hw, hh - cr);
+  s.lineTo(-hw, -hh + cr);
+  s.quadraticCurveTo(-hw, -hh, -hw + cr, -hh);
+  return s;
+}
+
+/** Rounded 16:9 screen plane with exact normalized [0..1] UVs so website screenshots never clip or stretch */
+function createRoundedScreenGeometry(w: number, h: number, r: number): THREE.ShapeGeometry {
+  const geo = new THREE.ShapeGeometry(createRoundedRectShape(w, h, r), 12);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uvs[i * 2] = (pos.getX(i) + w * 0.5) / w;
+    uvs[i * 2 + 1] = (pos.getY(i) + h * 0.5) / h;
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uvs, 2));
+  return geo;
 }
 
 interface ExhibitHandle {
@@ -221,14 +252,14 @@ export default function SpiralRotunda3D({
     const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 110);
 
     // ------------------------------------------------------------------------
-    // 1. GOLDEN-HOUR CHIAROSCURO LIGHTING (Warm Low-Angle Sun + Deep Velvety Shadows!)
+    // 1. SOFT PLASTER DAYLIGHT LIGHTING (Luminous Warm Bounce + Gentle Soft Shadows!)
     // ------------------------------------------------------------------------
-    const hemiLight = new THREE.HemisphereLight("#FFF7E8", "#8A7C6A", 0.62);
+    const hemiLight = new THREE.HemisphereLight("#FFFDF8", "#C8BCAE", 1.05);
     scene.add(hemiLight);
 
-    // Lower golden-hour sun angle creates long dramatic radial oculus shadows across the curved walls!
-    const oculusSun = new THREE.DirectionalLight(m0.sunTint, 2.55);
-    oculusSun.position.set(14, 27, 10);
+    // Gentle sunlit oculus daylight casting warm, soft architectural shadows without gloomy dark walls
+    const oculusSun = new THREE.DirectionalLight(m0.sunTint, 1.72);
+    oculusSun.position.set(14, 28, 10);
     oculusSun.castShadow = true;
     oculusSun.shadow.mapSize.set(1536, 1536);
     oculusSun.shadow.camera.near = 4;
@@ -241,67 +272,92 @@ export default function SpiralRotunda3D({
     scene.add(oculusSun);
     scene.add(oculusSun.target);
 
-    // Warm golden water bounce rising from the central mirror pool
-    const poolBounce = new THREE.PointLight("#F5D8AE", 20, 28, 1.35);
-    poolBounce.position.set(0, 3.0, 0);
+    // Warm airy bounce rising softly from the central mirror pool
+    const poolBounce = new THREE.PointLight("#FBF0DD", 22, 32, 1.25);
+    poolBounce.position.set(0, 3.6, 0);
     scene.add(poolBounce);
 
-    // Travelling warm museum gallery accent light illuminating active Exhibit Alcove
-    const gallerySpot = new THREE.PointLight("#FFECD0", 18, 14, 1.55);
+    // Soft museum gallery accent light illuminating active Exhibit
+    const gallerySpot = new THREE.PointLight("#FFF6E6", 15, 16, 1.45);
     scene.add(gallerySpot);
 
     // ------------------------------------------------------------------------
-    // 2. WARM WEATHERED TRAVERTINE, BRONZE, MOSS & BRASS MATERIALS
+    // 2. SOFT VENETIAN PLASTER, WARM TAUPE-BRONZE, MOSS & CHAMPAGNE BRASS
     // ------------------------------------------------------------------------
     const concreteTex = createAndoConcreteTexture();
-    concreteTex.repeat.set(10, 4);
+    concreteTex.repeat.set(8, 3);
     const rampTex = createAndoConcreteTexture();
-    rampTex.repeat.set(3, 1);
+    rampTex.repeat.set(2.5, 1);
     disposables.push(concreteTex, rampTex);
 
     const rotundaWallMat = new THREE.MeshStandardMaterial({
-      color: "#EDE2D2",
+      color: "#F4EEE5",
       map: concreteTex,
-      roughness: 0.92,
-      metalness: 0.02,
+      roughness: 0.94,
+      metalness: 0.01,
       side: THREE.BackSide,
     });
     const rampMat = new THREE.MeshStandardMaterial({
-      color: "#F1E7D8",
+      color: "#F8F3EB",
       map: rampTex,
-      roughness: 0.88,
-      metalness: 0.02,
+      roughness: 0.90,
+      metalness: 0.01,
       side: THREE.DoubleSide,
     });
     const ribMat = new THREE.MeshStandardMaterial({
-      color: "#DFD3C0",
-      roughness: 0.90,
-      metalness: 0.02,
+      color: "#EAE2D6",
+      roughness: 0.92,
+      metalness: 0.01,
     });
     const floorMat = new THREE.MeshStandardMaterial({
-      color: "#E3D8C6",
-      roughness: 0.86,
-      metalness: 0.03,
+      color: "#EDE6DA",
+      roughness: 0.88,
+      metalness: 0.02,
     });
     const darkBronzeMat = new THREE.MeshStandardMaterial({
-      color: "#26221D",
-      roughness: 0.34,
-      metalness: 0.62,
+      color: "#4B433B",
+      roughness: 0.38,
+      metalness: 0.48,
     });
     const mossMetalMat = new THREE.MeshStandardMaterial({
-      color: "#2F4B39",
-      roughness: 0.38,
-      metalness: 0.38,
+      color: "#3A5A46",
+      roughness: 0.40,
+      metalness: 0.32,
     });
     const warmBrassMat = new THREE.MeshStandardMaterial({
-      color: "#B6945A",
-      roughness: 0.28,
-      metalness: 0.68,
+      color: "#C2A46D",
+      roughness: 0.30,
+      metalness: 0.58,
     });
-    const matBorderMat = new THREE.MeshStandardMaterial({
-      color: "#FBF7F0",
-      roughness: 0.88,
-      metalness: 0.0,
+    const frameTabletMat = new THREE.MeshStandardMaterial({
+      color: "#FAF7F1",
+      roughness: 0.72,
+      metalness: 0.04,
+    });
+    const walnutDoorMat = new THREE.MeshStandardMaterial({
+      color: "#7C5E47",
+      roughness: 0.58,
+      metalness: 0.08,
+    });
+    const walnutInsetMat = new THREE.MeshStandardMaterial({
+      color: "#614734",
+      roughness: 0.68,
+      metalness: 0.06,
+    });
+    const entryStoneDoorMat = new THREE.MeshStandardMaterial({
+      color: "#EDE6D8",
+      map: rampTex,
+      roughness: 0.78,
+      metalness: 0.03,
+    });
+    const entryStoneInsetMat = new THREE.MeshStandardMaterial({
+      color: "#DED5C5",
+      roughness: 0.84,
+      metalness: 0.02,
+    });
+    const sanctuaryGlowMat = new THREE.MeshBasicMaterial({
+      color: "#FFF8E9",
+      side: THREE.DoubleSide,
     });
     disposables.push(
       rotundaWallMat,
@@ -311,7 +367,12 @@ export default function SpiralRotunda3D({
       darkBronzeMat,
       mossMetalMat,
       warmBrassMat,
-      matBorderMat
+      frameTabletMat,
+      walnutDoorMat,
+      walnutInsetMat,
+      entryStoneDoorMat,
+      entryStoneInsetMat,
+      sanctuaryGlowMat
     );
 
     const uTime = { value: 0 };
@@ -329,16 +390,16 @@ export default function SpiralRotunda3D({
     scene.add(drumMesh);
     disposables.push(drumGeo);
 
-    const ribGeo = new THREE.BoxGeometry(0.45, ROTUNDA_HEIGHT, 0.55);
+    // Slender rounded plaster half-columns hugging the curved drum (replaces harsh square pillars!)
+    const ribGeo = new THREE.CylinderGeometry(0.18, 0.18, ROTUNDA_HEIGHT, 16);
     for (let r = 0; r < 12; r++) {
       const a = (r / 12) * Math.PI * 2;
       const rib = new THREE.Mesh(ribGeo, ribMat);
       rib.position.set(
-        Math.cos(a) * (R_OUTER - 0.16),
+        Math.cos(a) * (R_OUTER - 0.04),
         ROTUNDA_HEIGHT * 0.5,
-        Math.sin(a) * (R_OUTER - 0.16)
+        Math.sin(a) * (R_OUTER - 0.04)
       );
-      rib.rotation.y = -a;
       rib.castShadow = true;
       rib.receiveShadow = true;
       scene.add(rib);
@@ -504,19 +565,28 @@ export default function SpiralRotunda3D({
     disposables.push(moteGeo, moteMat);
 
     // ------------------------------------------------------------------------
-    // 5. 7 CURVED-WALL EXHIBITION ALCOVES ALONG THE COUNTER-CLOCKWISE SPIRAL
+    // 5. 7 SOFT ROUNDED FLOATING 3D EXHIBITS ALONG THE SPIRAL (Zero Black TV Bezels or Square Fins!)
     // ------------------------------------------------------------------------
     const loader = new THREE.TextureLoader();
     const exhibits: ExhibitHandle[] = [];
 
     const frameW = 3.84;
     const frameH = 2.16;
-    const screenGeo = new THREE.PlaneGeometry(frameW, frameH);
-    const matBorderGeo = new THREE.BoxGeometry(frameW + 0.20, frameH + 0.20, 0.05);
-    const backSlabGeo = new THREE.BoxGeometry(frameW + 0.32, frameH + 0.32, 0.11);
-    const accentBarGeo = new THREE.BoxGeometry(frameW + 0.32, 0.045, 0.12);
-    const alcoveFinGeo = new THREE.BoxGeometry(0.16, 3.35, 0.72);
-    disposables.push(screenGeo, matBorderGeo, backSlabGeo, accentBarGeo, alcoveFinGeo);
+    const screenGeo = createRoundedScreenGeometry(frameW, frameH, 0.11);
+    const tabletGeo = new THREE.ExtrudeGeometry(
+      createRoundedRectShape(frameW + 0.18, frameH + 0.18, 0.16),
+      {
+        depth: 0.055,
+        bevelEnabled: true,
+        bevelThickness: 0.022,
+        bevelSize: 0.022,
+        bevelSegments: 4,
+        curveSegments: 12,
+      }
+    );
+    tabletGeo.translate(0, 0, -0.07);
+    tabletGeo.computeVertexNormals();
+    disposables.push(screenGeo, tabletGeo);
 
     const exhibitThetaStart = -0.82;
     const exhibitThetaStep = -0.94;
@@ -538,15 +608,11 @@ export default function SpiralRotunda3D({
       pivot.rotation.y = faceAngle;
       scene.add(pivot);
 
-      const backSlab = new THREE.Mesh(backSlabGeo, darkBronzeMat);
-      backSlab.position.z = -0.08;
-      backSlab.castShadow = true;
-      backSlab.receiveShadow = true;
-      pivot.add(backSlab);
-
-      const matBorder = new THREE.Mesh(matBorderGeo, matBorderMat);
-      matBorder.position.z = -0.02;
-      pivot.add(matBorder);
+      // Sleek beveled warm-ivory floating tablet (replaces thick black rectangle & square flanking pillars!)
+      const tablet = new THREE.Mesh(tabletGeo, frameTabletMat);
+      tablet.castShadow = true;
+      tablet.receiveShadow = true;
+      pivot.add(tablet);
 
       const tex = loader.load(`/projects/0${i + 1}.webp`);
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -555,33 +621,12 @@ export default function SpiralRotunda3D({
 
       const screenMat = new THREE.MeshBasicMaterial({ map: tex });
       const hitMesh = new THREE.Mesh(screenGeo, screenMat);
-      hitMesh.position.z = 0.02;
+      hitMesh.position.z = 0.015;
       hitMesh.userData = { projectIndex: i };
       pivot.add(hitMesh);
       disposables.push(screenMat);
 
-      const mood = ROTUNDA_MOODS[i + 1];
-      const accentMat = new THREE.MeshStandardMaterial({
-        color: mood.accent,
-        roughness: 0.38,
-        metalness: 0.25,
-      });
-      const accentBar = new THREE.Mesh(accentBarGeo, accentMat);
-      accentBar.position.set(0, frameH * 0.5 + 0.18, -0.04);
-      pivot.add(accentBar);
-      disposables.push(accentMat);
-
-      const finL = new THREE.Mesh(alcoveFinGeo, ribMat);
-      finL.position.set(-(frameW * 0.5 + 0.52), -0.22, -0.24);
-      finL.castShadow = true;
-      finL.receiveShadow = true;
-      const finR = new THREE.Mesh(alcoveFinGeo, ribMat);
-      finR.position.set(frameW * 0.5 + 0.52, -0.22, -0.24);
-      finR.castShadow = true;
-      finR.receiveShadow = true;
-      pivot.add(finL, finR);
-
-      // Anchor point at lower-center-front of the 3D frame for the glowing Persepolis hotspot pin
+      // Anchor point at lower-center-front of the 3D frame for the glowing Hotspot pin
       const hotspotAnchor = new THREE.Object3D();
       hotspotAnchor.position.set(0, -frameH * 0.38, 0.16);
       pivot.add(hotspotAnchor);
@@ -598,6 +643,245 @@ export default function SpiralRotunda3D({
     }
 
     // ------------------------------------------------------------------------
+    // 5B. TOP-FLOOR ARCHITECTURAL DOUBLE DOORS (Opens into the Private Profile & Booking Sanctuary!)
+    //     Placed cleanly across the spiral walkway right past Project 07 (doorTheta = -7.40 rad).
+    // ------------------------------------------------------------------------
+    const doorTheta = exhibitThetaStart + 7 * exhibitThetaStep; // -7.40 rad
+    const doorRadius = 11.2; // dead center between parapet (8.4m) and outer curved wall (14.4m)
+    const doorFloorY = rampYAtAngle(doorTheta);
+    const doorGroup = new THREE.Group();
+    doorGroup.position.set(
+      Math.cos(doorTheta) * doorRadius,
+      doorFloorY,
+      Math.sin(doorTheta) * doorRadius
+    );
+    // Local +Z faces directly back at the approaching camera; local -Z leads into the Sanctuary!
+    doorGroup.rotation.y = -doorTheta;
+    scene.add(doorGroup);
+
+    const doorOpenW = 2.66;
+    const doorOpenH = 3.12;
+    const portalW = 6.2;
+    const portalH = 4.65;
+
+    // Sculpted arched plaster doorway surround spanning the walkway width
+    const portalShape = new THREE.Shape();
+    portalShape.moveTo(-portalW * 0.5, 0);
+    portalShape.lineTo(portalW * 0.5, 0);
+    portalShape.lineTo(portalW * 0.5, portalH);
+    portalShape.lineTo(-portalW * 0.5, portalH);
+    portalShape.closePath();
+
+    const archHole = new THREE.Path();
+    const archR = doorOpenW * 0.5;
+    const straightH = doorOpenH - archR;
+    archHole.moveTo(-archR, 0);
+    archHole.lineTo(-archR, straightH);
+    archHole.absarc(0, straightH, archR, Math.PI, 0, true);
+    archHole.lineTo(archR, 0);
+    archHole.closePath();
+    portalShape.holes.push(archHole);
+
+    const portalWallGeo = new THREE.ExtrudeGeometry(portalShape, {
+      depth: 0.24,
+      bevelEnabled: true,
+      bevelThickness: 0.032,
+      bevelSize: 0.032,
+      bevelSegments: 3,
+      curveSegments: 36,
+    });
+    portalWallGeo.translate(0, 0, -0.12);
+    portalWallGeo.computeVertexNormals();
+    const portalWallMesh = new THREE.Mesh(portalWallGeo, rampMat);
+    portalWallMesh.castShadow = true;
+    portalWallMesh.receiveShadow = true;
+    doorGroup.add(portalWallMesh);
+
+    // Subtle champagne-brass arch trim halo framing the curved opening
+    const archTrimCurvePts: THREE.Vector3[] = [];
+    for (let a = 0; a <= 28; a++) {
+      const ang = Math.PI - (a / 28) * Math.PI;
+      archTrimCurvePts.push(
+        new THREE.Vector3(Math.cos(ang) * (archR + 0.045), straightH + Math.sin(ang) * (archR + 0.045), 0.145)
+      );
+    }
+    const archTrimGeo = new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(archTrimCurvePts),
+      32,
+      0.032,
+      8,
+      false
+    );
+    const archTrimMesh = new THREE.Mesh(archTrimGeo, warmBrassMat);
+    doorGroup.add(archTrimMesh);
+
+    // Two Arched Double-Door Leaves helper (reused for both Ground Entrance Portal & Top Sanctuary Doors)
+    const buildDoorLeaf = (
+      parentGroup: THREE.Group,
+      side: -1 | 1,
+      leafMat: THREE.Material,
+      insetMat: THREE.Material,
+      handleMat: THREE.Material
+    ) => {
+      const leafShape = new THREE.Shape();
+      if (side === -1) {
+        // Left leaf: hinge at x=0, extends to x = +archR - 0.02
+        const w = archR - 0.02;
+        leafShape.moveTo(0, 0);
+        leafShape.lineTo(w, 0);
+        leafShape.lineTo(w, doorOpenH - 0.02);
+        // Quarter-circle top curve from (w, straightH + archR) back to (0, straightH)
+        for (let s = 1; s <= 16; s++) {
+          const ang = Math.PI * 0.5 + (s / 16) * (Math.PI * 0.5);
+          leafShape.lineTo(archR + Math.cos(ang) * archR, straightH + Math.sin(ang) * archR);
+        }
+        leafShape.lineTo(0, 0);
+      } else {
+        // Right leaf: hinge at x=0, extends to x = -(archR - 0.02)
+        const w = archR - 0.02;
+        leafShape.moveTo(0, 0);
+        leafShape.lineTo(-w, 0);
+        leafShape.lineTo(-w, doorOpenH - 0.02);
+        for (let s = 1; s <= 16; s++) {
+          const ang = Math.PI * 0.5 - (s / 16) * (Math.PI * 0.5);
+          leafShape.lineTo(-archR + Math.cos(ang) * archR, straightH + Math.sin(ang) * archR);
+        }
+        leafShape.lineTo(0, 0);
+      }
+
+      const leafGeo = new THREE.ExtrudeGeometry(leafShape, {
+        depth: 0.09,
+        bevelEnabled: true,
+        bevelThickness: 0.014,
+        bevelSize: 0.014,
+        bevelSegments: 2,
+        curveSegments: 16,
+      });
+      leafGeo.translate(0, 0, -0.045);
+      leafGeo.computeVertexNormals();
+
+      const pivot = new THREE.Group();
+      pivot.position.set(side * archR, 0.01, -0.05);
+
+      const leafMesh = new THREE.Mesh(leafGeo, leafMat);
+      leafMesh.castShadow = true;
+      leafMesh.receiveShadow = true;
+      pivot.add(leafMesh);
+
+      // Recessed architectural vertical panel groove + slender vertical pull handle
+      const insetGeo = new THREE.BoxGeometry(archR * 0.58, straightH * 0.68, 0.105);
+      const insetMesh = new THREE.Mesh(insetGeo, insetMat);
+      insetMesh.position.set(-side * archR * 0.5, straightH * 0.52, 0);
+      pivot.add(insetMesh);
+
+      const handleGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.72, 12);
+      const handleMesh = new THREE.Mesh(handleGeo, handleMat);
+      handleMesh.position.set(-side * (archR - 0.17), 1.38, 0.085);
+      pivot.add(handleMesh);
+
+      disposables.push(leafGeo, insetGeo, handleGeo);
+      parentGroup.add(pivot);
+      return pivot;
+    };
+
+    const leftDoorPivot = buildDoorLeaf(doorGroup, -1, walnutDoorMat, walnutInsetMat, warmBrassMat);
+    const rightDoorPivot = buildDoorLeaf(doorGroup, 1, walnutDoorMat, walnutInsetMat, warmBrassMat);
+
+    // Warm sunlit Private Sanctuary luminous backdrop & chamber glow directly beyond the open doors
+    const sanctuaryBackdropGeo = new THREE.PlaneGeometry(7.2, 6.2);
+    const sanctuaryBackdrop = new THREE.Mesh(sanctuaryBackdropGeo, sanctuaryGlowMat);
+    sanctuaryBackdrop.position.set(0, 2.9, -4.4);
+    doorGroup.add(sanctuaryBackdrop);
+
+    const sanctuaryLight = new THREE.PointLight("#FFF3DA", 0, 14, 1.4);
+    sanctuaryLight.position.set(0, 2.4, -1.8);
+    doorGroup.add(sanctuaryLight);
+
+    // Gentle warm daylight fill on the front face of the walnut doors so panels & brass handles gleam
+    const doorFrontFill = new THREE.PointLight("#FFF2DC", 10, 11, 1.4);
+    doorFrontFill.position.set(0, 2.2, 2.6);
+    doorGroup.add(doorFrontFill);
+    disposables.push(portalWallGeo, archTrimGeo, sanctuaryBackdropGeo);
+
+    // ------------------------------------------------------------------------
+    // 5C. GROUND-FLOOR ENTRANCE PORTAL (Sculpted Ivory Stone & Moss-Bronze Arch Doors)
+    //     Slightly ajar (10°) beside the left Split Hero -> swings wide open into the Spiral Museum!
+    // ------------------------------------------------------------------------
+    const entryTheta = 0.56;
+    const entryRadius = 11.2;
+    const entryDoorGroup = new THREE.Group();
+    entryDoorGroup.position.set(
+      Math.cos(entryTheta) * entryRadius,
+      0,
+      Math.sin(entryTheta) * entryRadius
+    );
+    entryDoorGroup.rotation.y = -entryTheta;
+    scene.add(entryDoorGroup);
+
+    // Asymmetric facade spanning cleanly from the reflecting pool curb (-3.6m) to outer drum (+3.4m)
+    const entryPortalShape = new THREE.Shape();
+    entryPortalShape.moveTo(-3.65, 0);
+    entryPortalShape.lineTo(3.45, 0);
+    entryPortalShape.lineTo(3.45, 5.2);
+    entryPortalShape.lineTo(-3.65, 5.2);
+    entryPortalShape.closePath();
+    entryPortalShape.holes.push(archHole);
+
+    const entryWallGeo = new THREE.ExtrudeGeometry(entryPortalShape, {
+      depth: 0.24,
+      bevelEnabled: true,
+      bevelThickness: 0.032,
+      bevelSize: 0.032,
+      bevelSegments: 3,
+      curveSegments: 36,
+    });
+    entryWallGeo.translate(0, 0, -0.12);
+    entryWallGeo.computeVertexNormals();
+    const entryWallMesh = new THREE.Mesh(entryWallGeo, rampMat);
+    entryWallMesh.castShadow = true;
+    entryWallMesh.receiveShadow = true;
+    entryDoorGroup.add(entryWallMesh);
+
+    // Sculptural rounded pier terminating the left edge cleanly on the mirror-pool curb
+    const entryPierGeo = new THREE.CylinderGeometry(0.24, 0.26, 5.25, 20);
+    const entryPierMesh = new THREE.Mesh(entryPierGeo, ribMat);
+    entryPierMesh.position.set(-3.68, 2.625, 0);
+    entryPierMesh.castShadow = true;
+    entryPierMesh.receiveShadow = true;
+    entryDoorGroup.add(entryPierMesh);
+
+    // Deep moss-bronze arch trim halo contrasting subtly with the champagne-brass top Sanctuary door
+    const entryArchTrim = new THREE.Mesh(archTrimGeo, mossMetalMat);
+    entryDoorGroup.add(entryArchTrim);
+
+    const entryLeftPivot = buildDoorLeaf(
+      entryDoorGroup,
+      -1,
+      entryStoneDoorMat,
+      entryStoneInsetMat,
+      mossMetalMat
+    );
+    const entryRightPivot = buildDoorLeaf(
+      entryDoorGroup,
+      1,
+      entryStoneDoorMat,
+      entryStoneInsetMat,
+      mossMetalMat
+    );
+    // Start gently ajar (~10°) so warm gallery daylight invites the visitor inside
+    entryLeftPivot.rotation.y = 0.18;
+    entryRightPivot.rotation.y = -0.18;
+
+    const entryInsideGlow = new THREE.PointLight("#FFF3D8", 18, 12, 1.3);
+    entryInsideGlow.position.set(0, 2.25, -1.7);
+    entryDoorGroup.add(entryInsideGlow);
+
+    const entryFrontFill = new THREE.PointLight("#FFF8EC", 9, 11, 1.4);
+    entryFrontFill.position.set(-0.4, 2.3, 2.9);
+    entryDoorGroup.add(entryFrontFill);
+    disposables.push(entryWallGeo, entryPierGeo);
+
+    // ------------------------------------------------------------------------
     // 6. CALM CONSTANT-ORBIT HELIX CAMERA (Fixed r = 9.0m, Fixed FOV = 44°, Zero Zig-Zag!)
     //    Station 0 -> Atrium opening view looking gently up at Kinetic Rings
     //    Stations 1..7 -> One monotonic constant-speed circular climb framing each Exhibit cleanly
@@ -607,34 +891,95 @@ export default function SpiralRotunda3D({
     const CAM_THETA_START = exhibitThetaStart + LOOK_AHEAD_RAD - exhibitThetaStep; // +0.72 rad at Station 0
 
     const evalCalmCamera = (stationFloat: number, outPos: THREE.Vector3, outLook: THREE.Vector3) => {
-      const camTheta = CAM_THETA_START + stationFloat * exhibitThetaStep;
+      // Base counter-clockwise spiral helix across Projects 1..7 (stationFloat ∈ [1 .. 7])
+      const helixF = Math.max(1.0, Math.min(7.0, stationFloat));
+      const camTheta = CAM_THETA_START + helixF * exhibitThetaStep;
       const camY = Math.max(2.05, rampYAtAngle(camTheta) + 2.15);
-      outPos.set(Math.cos(camTheta) * CAM_RADIUS, camY, Math.sin(camTheta) * CAM_RADIUS);
+      let px = Math.cos(camTheta) * CAM_RADIUS;
+      let py = camY;
+      let pz = Math.sin(camTheta) * CAM_RADIUS;
 
-      // Steady tangent-exhibit look along the exact same helix (zero whip-pan or radius bounce)
       const lookTheta = camTheta - LOOK_AHEAD_RAD;
       const lookY = Math.max(2.15, rampYAtAngle(lookTheta) + 2.08);
-      const helixLookX = Math.cos(lookTheta) * 10.6;
-      const helixLookZ = Math.sin(lookTheta) * 10.6;
+      let lx = Math.cos(lookTheta) * 10.6;
+      let ly = lookY;
+      let lz = Math.sin(lookTheta) * 10.6;
 
-      // Smoothly transition from Station 00's soaring atrium view (0, 5.4, 0) into the steady helix look,
-      // and at Station 08 (Profile Finale) gently turn inward to look back across the sunlit Kinetic Rings!
-      const tStart = Math.min(1, Math.max(0, stationFloat / 0.85));
-      const startBlend = tStart * tStart * (3 - 2 * tStart);
+      // OPENING WALK-IN (stationFloat ∈ [0 .. 1]):
+      // Frame the arched ivory-stone Entrance Doors on the right half beside the Split Hero,
+      // then center, swing open, step inside the sunlit rotunda and sweep smoothly to Project 1.
+      if (stationFloat < 1.0) {
+        const entryFwdX = Math.sin(entryTheta);
+        const entryFwdZ = -Math.cos(entryTheta);
+        const entryRightX = Math.cos(entryTheta);
+        const entryRightZ = Math.sin(entryTheta);
+        const entryCX = Math.cos(entryTheta) * entryRadius;
+        const entryCZ = Math.sin(entryTheta) * entryRadius;
 
-      let lx = helixLookX * startBlend;
-      let ly = 5.4 + (lookY - 5.4) * startBlend;
-      let lz = helixLookZ * startBlend;
+        const uCenterRaw = Math.min(1, Math.max(0, stationFloat / 0.36));
+        const uCenter = uCenterRaw * uCenterRaw * (3 - 2 * uCenterRaw);
+        const uWalkRaw = Math.min(1, Math.max(0, stationFloat / 0.68));
+        const uWalk = uWalkRaw * uWalkRaw * (3 - 2 * uWalkRaw);
 
-      if (stationFloat > 7.0) {
-        const tEnd = Math.min(1, (stationFloat - 7.0) / 0.95);
-        const endBlend = tEnd * tEnd * (3 - 2 * tEnd);
-        // Calm panoramic overlook from top balcony gazing slightly down at the Kinetic Rings
-        lx = lx + (0 - lx) * endBlend;
-        ly = ly + (13.4 - ly) * endBlend;
-        lz = lz + (0 - lz) * endBlend;
+        // At sf=0: shift left (-1.22m) so the entrance arch frames cleanly on the right beside the Hero
+        const sideOffset = -1.22 * (1 - uCenter);
+        const lookSideOffset = -1.08 * (1 - uCenter);
+        const distFromEntry = 5.35 * (1 - uWalk) - 2.35 * uWalk;
+
+        const epx = entryCX - entryFwdX * distFromEntry + entryRightX * sideOffset;
+        const epy = 1.84 + 0.24 * uWalk;
+        const epz = entryCZ - entryFwdZ * distFromEntry + entryRightZ * sideOffset;
+
+        const elx = entryCX + entryFwdX * 3.8 + entryRightX * lookSideOffset;
+        const ely = 1.82 + 0.55 * uWalk;
+        const elz = entryCZ + entryFwdZ * 3.8 + entryRightZ * lookSideOffset;
+
+        // Smooth blend from inside the open entrance portal onto Project 1's helix position
+        const uHelixRaw = Math.min(1, Math.max(0, (stationFloat - 0.52) / 0.48));
+        const uHelix = uHelixRaw * uHelixRaw * (3 - 2 * uHelixRaw);
+
+        px = epx + (px - epx) * uHelix;
+        py = epy + (py - epy) * uHelix;
+        pz = epz + (pz - epz) * uHelix;
+        lx = elx + (lx - elx) * uHelix;
+        ly = ely + (ly - ely) * uHelix;
+        lz = elz + (lz - elz) * uHelix;
       }
 
+      if (stationFloat > 7.0) {
+        const u = Math.min(1, stationFloat - 7.0); // 0 at Project 07 -> 1 inside Open Sanctuary
+        const ease = u * u * (3 - 2 * u);
+
+        // Approach straight toward the arched double doors, then glide smoothly across the threshold!
+        // Forward tangent vector along the ramp into the Sanctuary: (sin(doorTheta), 0, -cos(doorTheta))
+        const fwdX = Math.sin(doorTheta);
+        const fwdZ = -Math.cos(doorTheta);
+        const doorCenterX = Math.cos(doorTheta) * doorRadius;
+        const doorCenterZ = Math.sin(doorTheta) * doorRadius;
+
+        // Move from 6.8m in front of the golden arch -> 0.35m past the threshold into warm sanctuary light
+        const distFromDoor = 6.8 * (1 - ease) - 0.35 * ease;
+        const targetX = doorCenterX - fwdX * distFromDoor;
+        const targetY = doorFloorY + 1.88;
+        const targetZ = doorCenterZ - fwdZ * distFromDoor;
+
+        // Smooth blend out of Project 07's position into the centered doorway walkthrough
+        const alignBlend = Math.min(1, u / 0.38);
+        const ab = alignBlend * alignBlend * (3 - 2 * alignBlend);
+        px = px + (targetX - px) * ab;
+        py = py + (targetY - py) * ab;
+        pz = pz + (targetZ - pz) * ab;
+
+        // Look serenely straight through the opening walnut doors into the sunlit sanctuary
+        const lookTargetX = doorCenterX + fwdX * 3.4;
+        const lookTargetY = doorFloorY + 1.82;
+        const lookTargetZ = doorCenterZ + fwdZ * 3.4;
+        lx = lx + (lookTargetX - lx) * ab;
+        ly = ly + (lookTargetY - ly) * ab;
+        lz = lz + (lookTargetZ - lz) * ab;
+      }
+
+      outPos.set(px, py, pz);
       outLook.set(lx, ly, lz);
     };
 
@@ -773,6 +1118,21 @@ export default function SpiralRotunda3D({
       const stationFloat = smoothScroll * (totalStations - 1);
       evalCalmCamera(stationFloat, tmpCamPos, tmpLookPos);
 
+      // Swing the ground-floor ivory-stone Entrance Doors open from 10° ajar -> 95° open (0.06 -> 0.54)
+      const entryDoorRaw = Math.max(0, Math.min(1, (stationFloat - 0.06) / 0.48));
+      const entryDoorEase = entryDoorRaw * entryDoorRaw * (3 - 2 * entryDoorRaw);
+      const entryAngle = 0.18 + entryDoorEase * 1.48;
+      entryLeftPivot.rotation.y = entryAngle;
+      entryRightPivot.rotation.y = -entryAngle;
+      entryInsideGlow.intensity = 16 + entryDoorEase * 12;
+
+      // Swing the top-floor arched walnut double doors open smoothly as the visitor approaches (7.12 -> 7.74)
+      const doorRaw = Math.max(0, Math.min(1, (stationFloat - 7.12) / 0.62));
+      const doorEase = doorRaw * doorRaw * (3 - 2 * doorRaw);
+      leftDoorPivot.rotation.y = doorEase * 1.65;
+      rightDoorPivot.rotation.y = -doorEase * 1.65;
+      sanctuaryLight.intensity = doorEase * 24;
+
       // Whisper-subtle pointer parallax (0.16m max) — never tilts horizon or causes dizziness
       tmpForward.subVectors(tmpLookPos, tmpCamPos).normalize();
       tmpRight.crossVectors(tmpForward, worldUp).normalize();
@@ -902,12 +1262,12 @@ export default function SpiralRotunda3D({
       {staticFallback ? (
         <div className="flex h-full w-full items-end justify-center px-6 pb-20">
           {stationIndex >= 1 && stationIndex <= 7 ? (
-            <div className="w-full max-w-[540px] border border-ink/15 bg-[#FCFBF8] p-2 shadow-sm">
+            <div className="glass-panel w-full max-w-[540px] rounded-[24px] p-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={`/projects/0${stationIndex}.webp`}
                 alt=""
-                className="aspect-video w-full object-cover"
+                className="aspect-video w-full rounded-[16px] object-cover"
               />
             </div>
           ) : (
@@ -915,7 +1275,7 @@ export default function SpiralRotunda3D({
               className="h-full w-full"
               style={{
                 background:
-                  "radial-gradient(circle at 60% 28%, #FCF6E8 0%, #EFE7D9 52%, #C7CFC4 100%)",
+                  "radial-gradient(circle at 60% 28%, #FFFBF2 0%, #F5F0E6 52%, #D3DCD3 100%)",
               }}
             />
           )}
