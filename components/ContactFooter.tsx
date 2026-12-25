@@ -21,12 +21,13 @@ export function ContactFooter() {
 
   return (
     <footer
-      id="lien-he"
-      className="border-t border-line pt-[clamp(4rem,10vw,8rem)] pb-12 scroll-mt-20"
+      id="cong-ra"
+      data-html-panel="true"
+      className="border-t border-line bg-paper/94 pt-[clamp(4rem,10vw,8rem)] pb-12 scroll-mt-20"
     >
       <Container grid className="gap-y-8">
         <div className="col-span-4 md:col-span-8 lg:col-span-3 flex flex-col gap-3">
-          <p className="font-mono text-[0.8125rem] text-ink-3">Liên hệ</p>
+          <p className="font-mono text-[0.8125rem] text-ink-3">Cổng ra</p>
           <h2 className="font-display text-[clamp(1.75rem,1.4rem+1.5vw,3rem)] font-medium leading-[1.18] tracking-[-0.015em] text-ink">
             Trao đổi công việc
           </h2>
@@ -41,7 +42,7 @@ export function ContactFooter() {
           <div className="flex flex-wrap items-center gap-4">
             <a
               href={`mailto:${PROFILE.email}`}
-              className="font-display text-[clamp(1.375rem,1.2rem+0.7vw,2rem)] font-medium leading-[1.25] tracking-[-0.01em] text-ink underline decoration-line-strong underline-offset-8 hover:text-accent hover:decoration-accent transition-colors duration-[160ms]"
+              className="font-display text-[clamp(1.375rem,1.2rem+0.7vw,2rem)] font-medium leading-[1.25] tracking-[-0.01em] text-ink underline decoration-line-strong underline-offset-8 transition-colors duration-[160ms] hover:text-accent hover:decoration-accent"
             >
               {PROFILE.email}
             </a>

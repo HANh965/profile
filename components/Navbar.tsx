@@ -2,14 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Menu, X } from "lucide-react";
+import { LayoutGrid, Menu, X } from "lucide-react";
 import { Container } from "@/components/Container";
 import { buttonClasses } from "@/components/Button";
 
 const NAV_LINKS = [
-  { href: "#du-an", id: "du-an", label: "Dự án" },
-  { href: "#lab", id: "lab", label: "Lab" },
-  { href: "#gioi-thieu", id: "gioi-thieu", label: "Giới thiệu" },
+  { href: "#loi-trung-bay", id: "loi-trung-bay", label: "Dự án" },
+  { href: "#nha-kinh", id: "nha-kinh", label: "Lab" },
+  { href: "#khoang-trong", id: "khoang-trong", label: "Giới thiệu" },
 ] as const;
 
 export function Navbar() {
@@ -27,7 +27,7 @@ export function Navbar() {
   }, []);
 
   useEffect(() => {
-    const ids = [...NAV_LINKS.map((l) => l.id), "lien-he"];
+    const ids = [...NAV_LINKS.map((l) => l.id), "cong-ra"];
     const elements = ids
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el));
@@ -122,8 +122,21 @@ export function Navbar() {
           </nav>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event("garden:open-index"))}
+              className={buttonClasses({
+                variant: "secondary",
+                size: "md",
+                className: "hidden md:inline-flex gap-2",
+              })}
+            >
+              <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+              <span>Mục lục</span>
+            </button>
+
             <a
-              href="#lien-he"
+              href="#cong-ra"
               className={buttonClasses({ variant: "primary", size: "md", className: "hidden md:inline-flex" })}
             >
               Liên hệ
@@ -195,7 +208,7 @@ export function Navbar() {
 
             <div className="pt-8 border-t border-line">
               <a
-                href="#lien-he"
+                href="#cong-ra"
                 onClick={() => setOpen(false)}
                 className={buttonClasses({ variant: "primary", size: "lg", className: "w-full" })}
               >

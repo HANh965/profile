@@ -2,14 +2,20 @@
 
 ## 1. Visual Theme & Atmosphere
 
-A quiet, editorial portfolio built for a **Full-stack Web Developer · Information Security · Creative Dev**. Within 10 seconds, recruiters and freelance clients must know who you are, what you build, and how to contact you.
+A quiet, editorial portfolio built as **"Triển lãm trong vườn"** (a garden exhibition) for a **Full-stack Web Developer · Information Security · Creative Dev**. Within 10 seconds, recruiters and freelance clients must know who you are, what you build, and how to contact you.
 
-- **Direction:** Editorial Minimalism + Swiss Grid. Light paper canvas, charcoal ink, 1px hairline rules, and a single moss-green accent.
+- **Direction:** Editorial Minimalism + Swiss Grid infused with fine-line botanical illustration (*tranh bách thảo nét mảnh*). Warm paper canvas (`--paper`), charcoal ink (`--ink`), 1px hairline rules, and a single moss-green accent (`--accent`).
+- **5-Stage Narrative Structure:**
+  1. **Cổng vườn** *(Hero)* — Opening title, role summary, two clear CTAs, and the fine-line botanical illustration centerpiece.
+  2. **Lối trưng bày** *(Selected Works)* — Filterable Project Rows with quiet hover previews and case-study slide-over.
+  3. **Nhà kính** *(Lab)* — Small experiments arranged in a crisp 1 / 2 / 3 column Project Card grid.
+  4. **Khoảng trống** *(About)* — Generous whitespace, concise working philosophy (`max-w-[65ch]`), and three skill groups.
+  5. **Cổng ra** *(Contact & Footer)* — Direct email with one-click copy, optional social links, and a single 1px hairline footer.
 - **Core Principles:**
-  1. Typography and grid define the layout. No gradients, no glow, no drop shadows.
+  1. Typography, whitespace, and hairline rules define the layout. No gradients, no glow, no drop shadows.
   2. Left-aligned, snapped strictly to columns. Whitespace groups elements before borders do.
-  3. The accent color is reserved exclusively for interaction and active state.
-  4. The single bold visual element is the 3D wireframe object in the Hero.
+  3. The moss-green accent is reserved exclusively for interaction, botanical focal points, and active state.
+  4. The single expressive visual element is the fine-line botanical illustration at *Cổng vườn*.
 - **Theme Mode:** Light mode only (`color-scheme: light`). No dark mode by default.
 
 ---
@@ -190,16 +196,16 @@ All three families support the `vietnamese` subset on Google Fonts and are loade
 
 ---
 
-## 8. Three.js Hero Specification
+## 8. Generative 3D Botanical Garden Exhibition Specification (Three.js)
 
-- **Object:** Procedural `IcosahedronGeometry` wireframe mesh whose surface dents subtly toward the pointer. Wireframe strokes in `--ink` at `0.25` opacity; vertices near the pointer transition to `--accent`.
-- **Rendering:** `LineSegments` + `Points`, max **3 draw calls**, under **3,000 vertices**. No external models, textures, lights, transmission, or post-processing.
-- **Deformation:** Vertex shader driven by pointer uniform.
-- **Motion:** Auto-rotate at `0.05 rad/s`; tilt toward pointer up to `12°`.
-- **Performance:** `Math.min(devicePixelRatio, 1.5)` (drop to `1` if FPS < 45). Pause rAF when off-viewport or tab is hidden.
-- **Loading & Cleanup:** Load via `next/dynamic` with `ssr: false` inside a client component so LCP is never blocked. Call `dispose()` on geometry, materials, and renderer; cancel rAF and remove all listeners on unmount.
-- **Fallback:** Under `768px`, `pointer: coarse`, or no WebGL, render a static SVG wireframe without loading Three.js.
-- **Accessibility:** Canvas has `aria-hidden="true"` and `pointer-events: none`.
+- **Subject:** Multi-plane botanical print meadow (*đồng hoa bách thảo tạo sinh*) along a meandering stepping-stone path across 5 architectural stages: *Cổng vườn* (entrance archway), *Lối trưng bày* (4 unique procedural 3D paper-origami Project Flowers: *Flora Architectura*, *Carduus Custos*, *Phyllotaxis Spiralis*, *Herbarium Folia*), *Nhà kính* (5 pitched 1px glasshouse ribs + 3 procedural Lab Specimen Buds on botanical stands), *Khoảng trống* (open circular compass terrace), and *Cổng ra* (minimal exit archway + reeds).
+- **Color Usage:** Paper-white `#FCFBF8` and sage `#D3DAC6` / `#B9C6AC` / `#8FA386` petals & foliage outlined in `--accent` (`#2F4B39`) and `--ink-2` (`#4A4843`); distant horizon silhouettes in `#E8E4DA` / `#E2DDD1`; architectural hairlines & ground etched rings in `--ink` (`0.17–0.28` opacity); fog locked to `--paper` (`#F5F3EE`). Zero shadows, zero gradients, zero post-processing.
+- **Implementation:** Pure `three` loaded via `next/dynamic(..., { ssr: false })`. Procedural `BufferGeometry` curved paper petals (`< 1,200` vertices per flower), `CanvasTexture` + `InstancedMesh` for meadow flora & stepping stones, single `LineSegments` pass for architecture and etched ground anchors, single `Points` pass for drifting pollen & paper petals.
+- **Motion, Breeze & Blooming:** Native `window.scrollY` drives camera along a `CatmullRomCurve3` without hijacking scroll (`1 - Math.exp(-5.8 * dt)`). Vertex-shader ambient wind + localized pointer breeze parts nearby leaves and swirls petals. Hovering or focusing a flower smoothly blooms its 3D petals open.
+- **Spatial Camera Focus, 360° Inspection & Botanical Mini-Map:** Clicking any flower (or selecting it on the top-down SVG `GardenMiniMap` / `QuickIndexModal`) glides the camera to frame the blooming 3D flower on the left half while `CaseStudyDrawer` opens on the right; dragging on the left rotates the 3D flower 360° with inertia. Projected 3D→2D **Botanical Spec-Tag** floats beside hovered flowers without replacing the OS cursor.
+- **Procedural Web Audio (Off by Default):** Optional Web Audio API filtered pink-noise wind + pentatonic chimes (`lib/gardenAudio.ts`), zero external `.mp3` assets, strictly muted until toggled on by the user, auto-suspended when tab is hidden.
+- **Performance, Cleanup & 404:** `Math.min(devicePixelRatio, 1.5)` (auto-drop to `1` if FPS < 45); pause rAF on `visibilitychange`; full `dispose()` on unmount; matching botanical compass `app/not-found.tsx`.
+- **Reduced Motion & Mobile Fallback:** Under `< 768px`, `pointer: coarse`, `prefers-reduced-motion: reduce`, or no WebGL, never initialize Three.js or Web Audio — render the static botanical SVG backdrop behind the 5-stage HTML editorial layout.
 
 ---
 

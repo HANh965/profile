@@ -5,21 +5,27 @@ import { LAB_ITEMS } from "@/data/portfolio";
 export function LabSection() {
   return (
     <section
-      id="lab"
-      className="border-t border-line py-[clamp(4rem,10vw,10rem)] scroll-mt-20"
+      id="nha-kinh"
+      className="min-h-[95vh] py-[clamp(5rem,12vw,10rem)] scroll-mt-20"
     >
       <Container grid className="gap-y-8">
-        <div className="col-span-4 md:col-span-8 lg:col-span-3 flex flex-col gap-3">
-          <p className="font-mono text-[0.8125rem] text-ink-3">Lab</p>
+        <div
+          data-html-panel="true"
+          className="col-span-4 md:col-span-8 lg:col-span-3 flex flex-col gap-3 self-start border border-line bg-paper/92 p-5 lg:p-6"
+        >
+          <p className="font-mono text-[0.8125rem] text-ink-3">Nhà kính</p>
           <h2 className="font-display text-[clamp(1.75rem,1.4rem+1.5vw,3rem)] font-medium leading-[1.18] tracking-[-0.015em] text-ink">
             Thử nghiệm nhỏ
           </h2>
           <p className="max-w-[32ch] font-body text-[0.9375rem] leading-[1.6] text-ink-2">
-            Các mảnh nghiên cứu về shader, bảo mật HTTP và khả năng truy cập.
+            Các mẫu vật nghiên cứu về shader, bảo mật HTTP và khả năng truy cập.
           </p>
         </div>
 
-        <div className="col-span-4 md:col-span-8 lg:col-span-9">
+        <div
+          data-html-panel="true"
+          className="col-span-4 md:col-span-8 lg:col-span-9"
+        >
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
             {LAB_ITEMS.map((item) => {
               const showLink =
@@ -39,7 +45,10 @@ export function LabSection() {
                     <span className="inline-flex items-center gap-1">
                       {item.year}
                       {showLink && (
-                        <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        <ArrowUpRight
+                          className="h-3.5 w-3.5"
+                          aria-hidden="true"
+                        />
                       )}
                     </span>
                   </div>
@@ -52,7 +61,7 @@ export function LabSection() {
                     {item.summary}
                   </p>
 
-                  <div className="mt-auto pt-4 flex flex-wrap gap-1.5">
+                  <div className="mt-auto flex flex-wrap gap-1.5 pt-4">
                     {item.tags.map((tag) => (
                       <span
                         key={tag}
@@ -71,7 +80,7 @@ export function LabSection() {
                   href={item.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex flex-col border border-line bg-surface p-5 lg:p-6 transition-colors duration-[160ms] hover:border-ink"
+                  className="group flex flex-col border border-line bg-surface p-5 transition-colors duration-[160ms] hover:border-ink lg:p-6"
                 >
                   {content}
                 </a>
