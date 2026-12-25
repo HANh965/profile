@@ -2,37 +2,21 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import {
-  ArrowDown,
-  ArrowUpRight,
-  Check,
-  Copy,
-  LayoutGrid,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
-import { Container } from "@/components/Container";
-import { Button, buttonClasses } from "@/components/Button";
-import { SelectedWorks } from "@/components/SelectedWorks";
-import { LabSection } from "@/components/LabSection";
-import { AboutSection } from "@/components/AboutSection";
-import { ContactFooter } from "@/components/ContactFooter";
+import { ArrowDown, ArrowUpRight, User } from "lucide-react";
+import { KatiaTopBar, type InfoTab } from "@/components/KatiaTopBar";
+import { FlowerNavBadge } from "@/components/FlowerNavBadge";
+import { ProjectDemoModal } from "@/components/ProjectDemoModal";
+import { InfoOverlayModal } from "@/components/InfoOverlayModal";
 import { StaticBotanicalBackdrop } from "@/components/StaticBotanicalBackdrop";
-import { GardenMiniMap } from "@/components/GardenMiniMap";
-import { CaseStudyDrawer } from "@/components/CaseStudyDrawer";
-import { QuickIndexModal } from "@/components/QuickIndexModal";
-import type { FocusedExhibit } from "@/components/ExhibitionGarden";
 import { gardenAudio } from "@/lib/gardenAudio";
 import {
-  EXHIBITION_STAGES,
-  LAB_ITEMS,
+  OPENING_SANCTUARY_BIOME,
   PROFILE,
   SELECTED_WORKS,
-  SKILL_GROUPS,
 } from "@/data/portfolio";
 
-const ExhibitionGarden = dynamic(
-  () => import("@/components/ExhibitionGarden"),
+const KatiaMeadowScene = dynamic(
+  () => import("@/components/KatiaMeadowScene"),
   { ssr: false }
 );
 
@@ -46,672 +30,466 @@ function supportsWebGL(): boolean {
 }
 
 export function GardenPortfolio() {
-  const [useStaticMode, setUseStaticMode] = useState(true);
-  const [activeStageId, setActiveStageId] = useState<string>(
-    EXHIBITION_STAGES[0].id
-  );
-  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
-  const [focusedExhibit, setFocusedExhibit] = useState<FocusedExhibit | null>(
-    null
-  );
-  const [indexOpen, setIndexOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  // stationIndex: 0 = Opening Profile Sanctuary, 1..7 = SELECTED_WORKS[0..6]
+  const [stationIndex, setStationIndex] = useState(0);
+  const [introOpacity, setIntroOpacity] = useState(1);
+  const [demoProjectIdx, setDemoProjectIdx] = useState<number | null>(null);
+  const [infoTab, setInfoTab] = useState<InfoTab | null>(null);
   const [audioOn, setAudioOn] = useState(false);
+  const [staticFallback, setStaticFallback] = useState(false);
 
-  const specTagRef = useRef<HTMLDivElement>(null);
+  const cursorRingRef = useRef<HTMLDivElement>(null);
+
+  const projectCount = SELECTED_WORKS.length; // 7
+  const totalStations = projectCount + 1;     // 8 (0..7)
+  const activeProject =
+    stationIndex >= 1
+      ? SELECTED_WORKS[stationIndex - 1] ?? SELECTED_WORKS[0]
+      : null;
+
+  const currentBiome = activeProject
+    ? activeProject.biome
+    : OPENING_SANCTUARY_BIOME;
+  const anyModalOpen = demoProjectIdx !== null || Boolean(infoTab);
 
   useEffect(() => {
-    const media = window.matchMedia(
-      "(prefers-reduced-motion: reduce), (pointer: coarse), (max-width: 767px)"
-    );
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const evaluate = () => {
-      setUseStaticMode(media.matches || !supportsWebGL());
+      setStaticFallback(reduced.matches || !supportsWebGL());
     };
     evaluate();
-    media.addEventListener("change", evaluate);
+    reduced.addEventListener("change", evaluate);
     return () => {
-      media.removeEventListener("change", evaluate);
+      reduced.removeEventListener("change", evaluate);
       gardenAudio.dispose();
     };
   }, []);
 
+  // Sync stationIndex & smooth Profile Intro fade with native long-path scroll
   useEffect(() => {
-    const openHandler = () => setIndexOpen(true);
-    window.addEventListener("garden:open-index", openHandler);
-    return () => window.removeEventListener("garden:open-index", openHandler);
-  }, []);
-
-  useEffect(() => {
-    const elements = EXHIBITION_STAGES.map((stage) =>
-      document.getElementById(stage.id)
-    ).filter((el): el is HTMLElement => Boolean(el));
-
-    if (elements.length === 0) return;
-
-    const io = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((e) => e.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-        if (visible?.target.id) {
-          setActiveStageId(visible.target.id);
+    const onScroll = () => {
+      const max = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const stationFloat =
+        Math.min(1, Math.max(0, window.scrollY / max)) * projectCount;
+      const nearest = Math.min(
+        projectCount,
+        Math.max(0, Math.round(stationFloat))
+      );
+      setStationIndex((prev) => {
+        if (prev !== nearest) {
+          gardenAudio.playHover(nearest);
+          return nearest;
         }
-      },
-      { rootMargin: "-25% 0px -45% 0px", threshold: [0, 0.2, 0.5] }
-    );
+        return prev;
+      });
+      // Fade opening profile intro card smoothly between stationFloat 0.0 -> 0.52
+      setIntroOpacity(Math.max(0, Math.min(1, 1 - stationFloat / 0.52)));
+    };
 
-    elements.forEach((el) => io.observe(el));
-    return () => io.disconnect();
-  }, [useStaticMode]);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [projectCount]);
+
+  const scrollToStation = useCallback(
+    (targetStation: number) => {
+      const wrapped =
+        ((targetStation % totalStations) + totalStations) % totalStations;
+      const max = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
+      const targetScrollY = (wrapped / projectCount) * max;
+      window.scrollTo({
+        top: targetScrollY,
+        behavior: staticFallback ? "auto" : "smooth",
+      });
+    },
+    [projectCount, staticFallback, totalStations]
+  );
+
+  const jumpToProject = useCallback(
+    (projIdx: number, openDemoAfter = false) => {
+      const clamped = ((projIdx % projectCount) + projectCount) % projectCount;
+      scrollToStation(clamped + 1);
+      if (openDemoAfter) {
+        gardenAudio.playBloom(clamped);
+        setDemoProjectIdx(clamped);
+      }
+    },
+    [projectCount, scrollToStation]
+  );
+
+  // Left/Right keyboard navigation along the 8 garden stations
+  useEffect(() => {
+    if (anyModalOpen) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight") {
+        e.preventDefault();
+        scrollToStation(stationIndex + 1);
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        scrollToStation(stationIndex - 1);
+      } else if (
+        e.key === "Enter" &&
+        stationIndex >= 1 &&
+        document.activeElement === document.body
+      ) {
+        gardenAudio.playBloom(stationIndex - 1);
+        setDemoProjectIdx(stationIndex - 1);
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [anyModalOpen, scrollToStation, stationIndex]);
+
+  // Subtle spring-lagged botanical pointer ring
+  useEffect(() => {
+    if (staticFallback) return;
+    if (!window.matchMedia("(pointer: fine)").matches) return;
+
+    const ring = cursorRingRef.current;
+    if (!ring) return;
+
+    let tx = window.innerWidth / 2;
+    let ty = window.innerHeight / 2;
+    let cx = tx;
+    let cy = ty;
+    let visible = false;
+    let raf = 0;
+    let last = performance.now();
+
+    const onMove = (e: PointerEvent) => {
+      tx = e.clientX;
+      ty = e.clientY;
+      const overUi =
+        e.target instanceof Element &&
+        Boolean(e.target.closest("a, button, [role='dialog']"));
+      visible = !overUi;
+      ring.style.opacity = visible ? "1" : "0";
+    };
+
+    const onLeave = () => {
+      visible = false;
+      ring.style.opacity = "0";
+    };
+
+    const loop = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      const ease = 1 - Math.exp(-11 * dt);
+      cx += (tx - cx) * ease;
+      cy += (ty - cy) * ease;
+      if (visible) {
+        ring.style.transform = `translate3d(${cx}px, ${cy}px, 0) translate(-50%, -50%)`;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
+    raf = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerleave", onLeave);
+    };
+  }, [staticFallback]);
 
   const handleToggleAudio = async () => {
     const next = await gardenAudio.setEnabled(!audioOn);
     setAudioOn(next);
   };
 
-  const handleCopyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText(PROFILE.email);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  const selectWithAudio = useCallback((target: FocusedExhibit) => {
-    const seed =
-      target.kind === "project"
-        ? SELECTED_WORKS.findIndex((w) => w.slug === target.item.slug)
-        : LAB_ITEMS.findIndex((l) => l.index === target.item.index) + 4;
-    gardenAudio.playBloom(Math.max(0, seed));
-    setFocusedExhibit(target);
+  const handleOpenProjectByIndex = useCallback((idx: number) => {
+    gardenAudio.playBloom(idx);
+    setDemoProjectIdx(idx);
   }, []);
 
-  const stepExhibit = useCallback(
-    (delta: number) => {
-      if (!focusedExhibit) return;
-      if (focusedExhibit.kind === "project") {
-        const idx = SELECTED_WORKS.findIndex(
-          (w) => w.slug === focusedExhibit.item.slug
-        );
-        const nextIdx =
-          (idx + delta + SELECTED_WORKS.length) % SELECTED_WORKS.length;
-        gardenAudio.playBloom(nextIdx);
-        setFocusedExhibit({ kind: "project", item: SELECTED_WORKS[nextIdx] });
-      } else {
-        const idx = LAB_ITEMS.findIndex(
-          (l) => l.index === focusedExhibit.item.index
-        );
-        const nextIdx = (idx + delta + LAB_ITEMS.length) % LAB_ITEMS.length;
-        gardenAudio.playBloom(nextIdx + 4);
-        setFocusedExhibit({ kind: "lab", item: LAB_ITEMS[nextIdx] });
-      }
-    },
-    [focusedExhibit]
-  );
-
-  const positionLabel = focusedExhibit
-    ? focusedExhibit.kind === "project"
-      ? `${
-          SELECTED_WORKS.findIndex((w) => w.slug === focusedExhibit.item.slug) +
-          1
-        } / ${SELECTED_WORKS.length}`
-      : `${
-          LAB_ITEMS.findIndex((l) => l.index === focusedExhibit.item.index) + 1
-        } / ${LAB_ITEMS.length}`
-    : undefined;
-
-  const hoveredSpecimenMeta = (() => {
-    if (!hoveredKey) return null;
-    if (hoveredKey.startsWith("project:")) {
-      const slug = hoveredKey.slice(8);
-      const p = SELECTED_WORKS.find((w) => w.slug === slug);
-      return p
-        ? {
-            index: p.index,
-            botanicalName: p.botanicalName,
-            title: p.title,
-            meta: `${p.category} · ${p.year}`,
-          }
-        : null;
-    }
-    if (hoveredKey.startsWith("lab:")) {
-      const idx = hoveredKey.slice(4);
-      const l = LAB_ITEMS.find((item) => item.index === idx);
-      return l
-        ? {
-            index: l.index,
-            botanicalName: l.botanicalName,
-            title: l.title,
-            meta: `Nhà kính · ${l.year}`,
-          }
-        : null;
-    }
-    return null;
-  })();
-
-  // Static / Mobile / Reduced-motion editorial 5-stage view (zero WebGL, zero Audio)
-  if (useStaticMode) {
-    return (
-      <div className="relative">
-        <StaticBotanicalBackdrop />
-
-        <div className="relative z-10">
-          <section
-            id="cong-vuon"
-            className="flex min-h-[calc(100vh-4rem)] items-center py-12 md:py-20 scroll-mt-20"
-          >
-            <Container grid className="gap-y-8">
-              <div className="col-span-4 md:col-span-8 lg:col-span-8 flex flex-col gap-6 border border-line bg-paper/92 p-6 md:p-10">
-                <p className="font-mono text-[0.8125rem] text-ink-3">
-                  Cổng vườn · Full-stack Web · Bảo mật thông tin · Creative Dev
-                </p>
-                <h1 className="text-balance font-display text-[clamp(2.25rem,1.6rem+2.8vw,4.5rem)] font-semibold leading-[1.12] tracking-[-0.02em] text-ink">
-                  Xây dựng hệ thống web bền vững và an toàn từ gốc.
-                </h1>
-                <p className="max-w-[60ch] font-body text-[clamp(1.125rem,1.05rem+0.35vw,1.375rem)] leading-[1.6] text-ink-2">
-                  Tập trung vào kiến trúc gọn nhẹ, kiểm thử bảo mật thực chiến
-                  và trải nghiệm tương tác có chủ đích.
-                </p>
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <a
-                    href="#loi-trung-bay"
-                    className={buttonClasses({ variant: "primary", size: "lg" })}
-                  >
-                    Xem dự án
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => setIndexOpen(true)}
-                    className={buttonClasses({
-                      variant: "secondary",
-                      size: "lg",
-                    })}
-                  >
-                    Mục lục nhanh
-                  </button>
-                </div>
-              </div>
-            </Container>
-          </section>
-
-          <SelectedWorks
-            hoveredSlug={
-              hoveredKey?.startsWith("project:") ? hoveredKey.slice(8) : null
-            }
-            onHoverSlug={(slug) =>
-              setHoveredKey(slug ? `project:${slug}` : null)
-            }
-            onSelectProject={(item) =>
-              setFocusedExhibit({ kind: "project", item })
-            }
-          />
-          <LabSection />
-          <AboutSection />
-          <ContactFooter />
-        </div>
-
-        <CaseStudyDrawer
-          exhibit={focusedExhibit}
-          onClose={() => setFocusedExhibit(null)}
-          onPrev={() => stepExhibit(-1)}
-          onNext={() => stepExhibit(1)}
-          positionLabel={positionLabel}
-        />
-
-        <QuickIndexModal
-          open={indexOpen}
-          onClose={() => setIndexOpen(false)}
-          onInspectExhibit={(target) => setFocusedExhibit(target)}
-        />
-      </div>
-    );
-  }
-
-  const showHud = !focusedExhibit && !indexOpen;
+  const modalProject =
+    demoProjectIdx !== null
+      ? SELECTED_WORKS[demoProjectIdx] ?? SELECTED_WORKS[0]
+      : null;
 
   return (
-    <div className="relative">
-      <ExhibitionGarden
-        hoveredKey={hoveredKey}
-        onHoverKey={setHoveredKey}
-        focusedExhibit={focusedExhibit}
-        onSelectExhibit={selectWithAudio}
-        onCloseFocus={() => setFocusedExhibit(null)}
-        overlayBlocked={indexOpen}
-        specTagRef={specTagRef}
-      />
-
-      {/* Projected 3D → 2D Botanical Spec-Tag floating beside hovered generative flower */}
-      <div
-        ref={specTagRef}
-        aria-live="polite"
-        style={{ opacity: 0 }}
-        className="pointer-events-none fixed left-0 top-0 z-30 w-[264px] border border-accent bg-surface px-3.5 py-2.5 transition-opacity duration-[160ms]"
-      >
-        {hoveredSpecimenMeta && (
-          <>
-            <div className="flex items-center justify-between font-mono text-[0.6875rem] text-ink-3">
-              <span className="text-accent font-medium">
-                {hoveredSpecimenMeta.index} · {hoveredSpecimenMeta.botanicalName}
-              </span>
-              <span>{hoveredSpecimenMeta.meta}</span>
-            </div>
-            <p className="mt-1 font-display text-[0.9375rem] font-medium leading-[1.25] text-ink">
-              {hoveredSpecimenMeta.title}
-            </p>
-            <p className="mt-1.5 font-mono text-[0.6875rem] text-accent">
-              Nhấp để soi hoa & đọc chi tiết →
-            </p>
-          </>
-        )}
-      </div>
-
-      {/* Interactive Top-Down Botanical Mini-Map */}
-      {showHud && (
-        <GardenMiniMap
-          activeStageId={activeStageId}
-          hoveredKey={hoveredKey}
-          onHoverKey={setHoveredKey}
-          onSelectExhibit={selectWithAudio}
+    <div className="relative w-full">
+      {/* Fixed 3D Living Floral Forest Meadow (or Reduced-Motion Static Biome) */}
+      {staticFallback ? (
+        <StaticBotanicalBackdrop
+          project={activeProject ?? SELECTED_WORKS[0]}
+        />
+      ) : (
+        <KatiaMeadowScene
+          modalOpen={anyModalOpen}
+          onOpenProjectByIndex={handleOpenProjectByIndex}
         />
       )}
 
-      {/* Ambient Web Audio Garden Sound Toggle (OFF by default) */}
-      {!indexOpen && (
+      {/* Subtle Katia-style spring pointer ring */}
+      <div
+        ref={cursorRingRef}
+        aria-hidden="true"
+        style={{
+          opacity: 0,
+          borderColor: currentBiome.uiAccent,
+        }}
+        className="pointer-events-none fixed left-0 top-0 z-20 hidden h-9 w-9 rounded-full border transition-opacity duration-[200ms] lg:flex items-center justify-center"
+      >
+        <span
+          className="h-1 w-1 rounded-full"
+          style={{ backgroundColor: currentBiome.uiAccent }}
+        />
+      </div>
+
+      {/* 1-Line Top Bar */}
+      <KatiaTopBar
+        audioOn={audioOn}
+        onToggleAudio={handleToggleAudio}
+        onOpenInfo={(t) => setInfoTab(t)}
+        accentColor={currentBiome.uiAccent}
+      />
+
+      {/* STATION 00: Opening Profile Sanctuary Introduction (airily framed in upper sky, leaving center flower path open!) */}
+      {introOpacity > 0.02 && !anyModalOpen && (
+        <section
+          aria-label="Giới thiệu Hải Anh"
+          style={{
+            opacity: introOpacity,
+            transform: `translate3d(0, ${(1 - introOpacity) * -26}px, 0)`,
+            pointerEvents: introOpacity > 0.35 ? "auto" : "none",
+          }}
+          className="fixed inset-x-0 top-[13vh] z-20 mx-auto flex max-w-[780px] flex-col items-center px-6 text-center select-text"
+        >
+          <p className="inline-flex items-center gap-2 border border-ink/15 bg-paper/75 px-3.5 py-1 font-mono text-[0.75rem] tracking-[0.04em] text-ink-2">
+            <span>{PROFILE.fullName.toUpperCase()}</span>
+            <span style={{ color: currentBiome.uiAccent }} aria-hidden="true">
+              ✻
+            </span>
+            <span>CREATIVE &amp; FULL-STACK DEVELOPER</span>
+          </p>
+
+          <h1 className="mt-4 text-balance font-display text-[clamp(2rem,1.4rem+2.5vw,3.625rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">
+            Thiết kế &amp; xây dựng không gian web giàu cảm xúc, hiệu năng cao.
+          </h1>
+
+          <p className="mt-3.5 max-w-[56ch] font-body text-[0.96875rem] leading-[1.65] text-ink-2">
+            Kết hợp kiến trúc Next.js / TypeScript vững chắc, tương tác 3D WebGL
+            mượt 60fps và tư duy thẩm mỹ biên tập cho thương hiệu, showroom số
+            và nền tảng trực tuyến.
+          </p>
+
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2 font-mono text-[0.75rem] text-ink-2">
+            <span className="border border-ink/15 bg-paper/75 px-2.5 py-1">
+              Next.js · TypeScript · Tailwind v4
+            </span>
+            <span className="border border-ink/15 bg-paper/75 px-2.5 py-1">
+              Three.js · Custom GLSL Shaders
+            </span>
+            <span className="border border-ink/15 bg-paper/75 px-2.5 py-1">
+              Editorial UI &amp; Web Security
+            </span>
+          </div>
+
+          <div
+            data-ui-control="true"
+            className="mt-6 flex flex-wrap items-center justify-center gap-3"
+          >
+            <button
+              type="button"
+              onClick={() => scrollToStation(1)}
+              style={{ backgroundColor: currentBiome.uiAccent }}
+              className="inline-flex h-11 items-center gap-2 rounded-sm px-5 font-body text-[0.875rem] font-medium text-on-accent transition-opacity duration-[160ms] hover:opacity-90"
+            >
+              <span>Dạo lối hoa xem 7 dự án</span>
+              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setInfoTab("about")}
+              className="inline-flex h-11 items-center gap-2 rounded-sm border border-ink/25 bg-paper/80 px-4 font-body text-[0.875rem] font-medium text-ink transition-colors duration-[160ms] hover:bg-paper"
+            >
+              <User className="h-4 w-4" aria-hidden="true" />
+              <span>Hồ sơ &amp; Liên hệ</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Screen-reader live region when walking into project stations 01..07 */}
+      {activeProject && (
+        <div className="sr-only" aria-live="polite">
+          <h2>
+            Dự án {activeProject.index} trên 07: {activeProject.title} —{" "}
+            {activeProject.biome.flowerVi}
+          </h2>
+          <p>{activeProject.summary}</p>
+        </div>
+      )}
+
+      {/* Left & Right Scalloped Flower Navigation Badges */}
+      <div className="fixed left-4 top-1/2 z-30 -translate-y-1/2 md:left-10 lg:left-14">
+        <FlowerNavBadge
+          direction="prev"
+          onClick={() => scrollToStation(stationIndex - 1)}
+          accentColor={currentBiome.uiAccent}
+          label="Lùi về trạm trước trên lối hoa"
+        />
+      </div>
+
+      <div className="fixed right-4 top-1/2 z-30 -translate-y-1/2 md:right-10 lg:right-14">
+        <FlowerNavBadge
+          direction="next"
+          onClick={() => scrollToStation(stationIndex + 1)}
+          accentColor={currentBiome.uiAccent}
+          label="Tiến tới trạm tiếp theo trên lối hoa"
+        />
+      </div>
+
+      {/* Bottom Center Garden Path Station Bar */}
+      <div
+        data-ui-control="true"
+        className="fixed inset-x-0 bottom-5 z-30 flex flex-col items-center gap-3 px-4 md:bottom-7"
+      >
+        {activeProject ? (
+          <div className="flex flex-wrap items-center justify-center gap-3 border border-line bg-paper/92 px-4 py-2.5 sm:px-5">
+            <div className="flex items-center gap-2.5 text-left">
+              <span
+                className="h-2.5 w-2.5 shrink-0 rounded-full border border-ink/20"
+                style={{ backgroundColor: activeProject.biome.petalPrimary }}
+                aria-hidden="true"
+              />
+              <span className="font-mono text-[0.75rem] text-ink-3">
+                {activeProject.index}/07 · {activeProject.biome.flowerVi}
+              </span>
+              <span
+                className="hidden sm:inline text-line-strong"
+                aria-hidden="true"
+              >
+                |
+              </span>
+              <span className="hidden sm:inline font-body text-[0.875rem] font-medium text-ink">
+                {activeProject.horizonTitle}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleOpenProjectByIndex(stationIndex - 1)}
+              style={{ backgroundColor: activeProject.biome.uiAccent }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-sm px-3.5 font-body text-[0.8125rem] font-medium text-on-accent transition-opacity duration-[160ms] hover:opacity-90"
+            >
+              <span>Xem Demo &amp; Chi tiết</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <div className="border border-line bg-paper/88 px-4 py-2 font-mono text-[0.75rem] text-ink-2">
+            Cuộn chậm dọc lối đi ở giữa để dạo qua 7 mùa hoa &amp; dự án ↓
+          </div>
+        )}
+
+        {/* 8 Trail Waypoint Dots (00 Profile + 01..07 Projects) */}
         <div
-          data-html-panel="true"
-          className="fixed top-[88px] right-6 z-30 hidden lg:block"
+          role="tablist"
+          aria-label="Hành trình 8 trạm: Giới thiệu và 7 khu vườn dự án"
+          className="flex items-center gap-2"
         >
           <button
             type="button"
-            aria-pressed={audioOn}
-            onClick={handleToggleAudio}
-            aria-label={audioOn ? "Tắt âm thanh vườn" : "Bật âm thanh vườn"}
-            className={[
-              "inline-flex h-10 items-center gap-2 rounded-sm border px-3 font-mono text-[0.75rem] transition-colors duration-[160ms]",
-              audioOn
-                ? "border-accent bg-accent text-on-accent"
-                : "border-line bg-paper/90 text-ink-2 hover:border-ink hover:text-ink",
-            ].join(" ")}
+            role="tab"
+            aria-selected={stationIndex === 0}
+            aria-label="Cổng vườn: Giới thiệu Hải Anh"
+            title="Cổng vườn · Giới thiệu Hải Anh"
+            onClick={() => scrollToStation(0)}
+            className="group flex h-6 w-6 items-center justify-center"
           >
-            {audioOn ? (
-              <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{audioOn ? "Âm thanh: Bật" : "Âm thanh"}</span>
+            <span
+              style={{
+                backgroundColor:
+                  stationIndex === 0
+                    ? currentBiome.uiAccent
+                    : "rgba(252, 251, 248, 0.75)",
+                borderColor: currentBiome.uiAccent,
+              }}
+              className={[
+                "block rounded-full border transition-all duration-[240ms]",
+                stationIndex === 0
+                  ? "h-2.5 w-6"
+                  : "h-2 w-2 group-hover:scale-125",
+              ].join(" ")}
+            />
           </button>
+
+          {SELECTED_WORKS.map((item, idx) => {
+            const st = idx + 1;
+            const active = stationIndex === st;
+            return (
+              <button
+                key={item.slug}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-label={`${item.index}: ${item.title} (${item.biome.flowerVi})`}
+                title={`${item.index} · ${item.biome.flowerVi} — ${item.horizonTitle}`}
+                onClick={() => scrollToStation(st)}
+                className="group flex h-6 w-6 items-center justify-center"
+              >
+                <span
+                  style={{
+                    backgroundColor: active
+                      ? currentBiome.uiAccent
+                      : "rgba(252, 251, 248, 0.75)",
+                    borderColor: currentBiome.uiAccent,
+                  }}
+                  className={[
+                    "block rounded-full border transition-all duration-[240ms]",
+                    active ? "h-2.5 w-6" : "h-2 w-2 group-hover:scale-125",
+                  ].join(" ")}
+                />
+              </button>
+            );
+          })}
         </div>
-      )}
-
-      {/* Fixed Minimal Editorial HUD — leaves center viewport open for the 3D flower meadow */}
-      {showHud && (
-        <div className="pointer-events-none fixed inset-0 z-20 pt-[72px]">
-          {/* STAGE 1: Cổng vườn */}
-          {activeStageId === "cong-vuon" && (
-            <Container className="flex h-full flex-col justify-between py-10 lg:py-12">
-              <div className="flex items-start justify-between">
-                <p className="font-mono text-[0.8125rem] tracking-[0.01em] text-ink-3">
-                  01 / Cổng vườn · Full-stack Web · Bảo mật · Creative Dev
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between pr-0 lg:pr-[216px]">
-                <div
-                  data-html-panel="true"
-                  className="pointer-events-auto max-w-[42rem] flex flex-col gap-5"
-                >
-                  <h1 className="text-balance font-display text-[clamp(2.75rem,1.5rem+4.2vw,5.25rem)] font-semibold leading-[1.08] tracking-[-0.025em] text-ink">
-                    <span className="reveal-mask">
-                      <span className="reveal-line">Xây dựng hệ thống web</span>
-                    </span>
-                    <span className="reveal-mask">
-                      <span
-                        className="reveal-line"
-                        style={{ animationDelay: "60ms" }}
-                      >
-                        bền vững và an toàn.
-                      </span>
-                    </span>
-                  </h1>
-
-                  <p className="max-w-[52ch] font-body text-[1.0625rem] leading-[1.6] text-ink-2">
-                    Mỗi dự án là một loài hoa điêu khắc giấy 3D mọc dọc lối đá —
-                    dạo bước để ngắm hoa nở và khám phá kiến trúc bên trong.
-                  </p>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <a
-                      href="#loi-trung-bay"
-                      className={buttonClasses({
-                        variant: "primary",
-                        size: "lg",
-                      })}
-                    >
-                      Bước vào vườn hoa
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => setIndexOpen(true)}
-                      className={buttonClasses({
-                        variant: "secondary",
-                        size: "lg",
-                        className: "bg-paper/85",
-                      })}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                        Mục lục nhanh
-                      </span>
-                    </button>
-                  </div>
-                </div>
-
-                <a
-                  href="#loi-trung-bay"
-                  data-html-panel="true"
-                  className="pointer-events-auto inline-flex items-center gap-2 self-start lg:self-end border border-line bg-paper/85 px-4 py-2.5 font-mono text-[0.8125rem] text-ink-2 transition-colors duration-[160ms] hover:border-ink hover:text-ink"
-                >
-                  <span>Cuộn để dạo lối hoa</span>
-                  <ArrowDown
-                    className="h-3.5 w-3.5 text-accent"
-                    aria-hidden="true"
-                  />
-                </a>
-              </div>
-            </Container>
-          )}
-
-          {/* STAGE 2: Lối trưng bày */}
-          {activeStageId === "loi-trung-bay" && (
-            <Container className="flex h-full flex-col justify-between py-8 lg:py-10">
-              <div className="max-w-[27rem]">
-                <p className="font-mono text-[0.8125rem] text-ink-3">
-                  02 / Lối trưng bày
-                </p>
-                <h2 className="mt-1 font-display text-[clamp(2rem,1.4rem+2.2vw,3.5rem)] font-medium leading-[1.12] tracking-[-0.02em] text-ink">
-                  Bốn loài hoa dự án
-                </h2>
-                <p className="mt-2 font-body text-[0.9375rem] leading-[1.55] text-ink-2">
-                  Chạm chuột vào từng bông hoa hai bên lối đá để hoa bung nở,
-                  nhấp để lướt lại gần và xoay 360°.
-                </p>
-              </div>
-
-              <div
-                data-html-panel="true"
-                className="pointer-events-auto flex flex-wrap items-center gap-2 max-w-[calc(100%-220px)]"
-              >
-                {SELECTED_WORKS.map((project, idx) => {
-                  const key = `project:${project.slug}`;
-                  const active = hoveredKey === key;
-                  return (
-                    <button
-                      key={project.slug}
-                      type="button"
-                      onMouseEnter={() => {
-                        gardenAudio.playHover(idx);
-                        setHoveredKey(key);
-                      }}
-                      onMouseLeave={() => setHoveredKey(null)}
-                      onFocus={() => setHoveredKey(key)}
-                      onBlur={() => setHoveredKey(null)}
-                      onClick={() =>
-                        selectWithAudio({ kind: "project", item: project })
-                      }
-                      className={[
-                        "inline-flex min-h-11 items-center gap-2.5 rounded-sm border px-3.5 py-2 text-left transition-colors duration-[160ms]",
-                        active
-                          ? "border-accent bg-accent text-on-accent"
-                          : "border-line bg-paper/90 text-ink hover:border-ink",
-                      ].join(" ")}
-                    >
-                      <span
-                        className={[
-                          "font-mono text-[0.75rem]",
-                          active ? "text-on-accent/80" : "text-accent",
-                        ].join(" ")}
-                      >
-                        {project.index}
-                      </span>
-                      <span className="font-body text-[0.875rem] font-medium">
-                        {project.title}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Container>
-          )}
-
-          {/* STAGE 3: Nhà kính */}
-          {activeStageId === "nha-kinh" && (
-            <Container className="flex h-full flex-col justify-between py-8 lg:py-10">
-              <div className="max-w-[27rem]">
-                <p className="font-mono text-[0.8125rem] text-ink-3">
-                  03 / Nhà kính
-                </p>
-                <h2 className="mt-1 font-display text-[clamp(2rem,1.4rem+2.2vw,3.5rem)] font-medium leading-[1.12] tracking-[-0.02em] text-ink">
-                  Chồi & mẫu vật Lab
-                </h2>
-                <p className="mt-2 font-body text-[0.9375rem] leading-[1.55] text-ink-2">
-                  Ba mẫu vật tạo sinh đặt trên bàn nghiên cứu về bảo mật HTTP,
-                  shader đường đồng mức và khả năng truy cập.
-                </p>
-              </div>
-
-              <div
-                data-html-panel="true"
-                className="pointer-events-auto flex flex-wrap items-center gap-2 max-w-[calc(100%-220px)]"
-              >
-                {LAB_ITEMS.map((lab, idx) => {
-                  const key = `lab:${lab.index}`;
-                  const active = hoveredKey === key;
-                  return (
-                    <button
-                      key={lab.index}
-                      type="button"
-                      onMouseEnter={() => {
-                        gardenAudio.playHover(idx + 4);
-                        setHoveredKey(key);
-                      }}
-                      onMouseLeave={() => setHoveredKey(null)}
-                      onFocus={() => setHoveredKey(key)}
-                      onBlur={() => setHoveredKey(null)}
-                      onClick={() =>
-                        selectWithAudio({ kind: "lab", item: lab })
-                      }
-                      className={[
-                        "inline-flex min-h-11 items-center gap-2.5 rounded-sm border px-3.5 py-2 text-left transition-colors duration-[160ms]",
-                        active
-                          ? "border-accent bg-accent text-on-accent"
-                          : "border-line bg-paper/90 text-ink hover:border-ink",
-                      ].join(" ")}
-                    >
-                      <span
-                        className={[
-                          "font-mono text-[0.75rem]",
-                          active ? "text-on-accent/80" : "text-accent",
-                        ].join(" ")}
-                      >
-                        {lab.index}
-                      </span>
-                      <span className="font-body text-[0.875rem] font-medium">
-                        {lab.title}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Container>
-          )}
-
-          {/* STAGE 4: Khoảng trống */}
-          {activeStageId === "khoang-trong" && (
-            <Container className="flex h-full items-center py-10">
-              <div
-                data-html-panel="true"
-                className="pointer-events-auto max-w-[50rem] flex flex-col gap-8 pr-0 lg:pr-[200px]"
-              >
-                <div>
-                  <p className="font-mono text-[0.8125rem] text-ink-3">
-                    04 / Khoảng trống
-                  </p>
-                  <h2 className="mt-2 font-display text-[clamp(2rem,1.4rem+2.2vw,3.5rem)] font-medium leading-[1.12] tracking-[-0.02em] text-ink">
-                    Về cách làm việc
-                  </h2>
-                </div>
-
-                <p className="max-w-[62ch] font-body text-[clamp(1.125rem,1.05rem+0.35vw,1.375rem)] leading-[1.6] text-ink">
-                  Tôi là lập trình viên full-stack quan tâm đến giao điểm giữa
-                  hiệu năng web, bảo mật ứng dụng và thiết kế tương tác tối
-                  giản. Ưu tiên hàng đầu là mã nguồn rõ ràng, dễ bảo trì và vận
-                  hành ổn định trong thực tế.
-                </p>
-
-                <div className="grid grid-cols-3 gap-8 border-t border-line pt-6">
-                  {SKILL_GROUPS.map((group) => (
-                    <div key={group.title} className="flex flex-col gap-3">
-                      <h3 className="font-mono text-[0.8125rem] text-ink-3">
-                        {group.title}
-                      </h3>
-                      <ul className="flex flex-col gap-1.5 font-body text-[0.9375rem] leading-[1.55] text-ink-2">
-                        {group.items.map((item) => (
-                          <li key={item}>{item}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Container>
-          )}
-
-          {/* STAGE 5: Cổng ra */}
-          {activeStageId === "cong-ra" && (
-            <Container className="flex h-full flex-col justify-between py-10">
-              <div className="pt-4">
-                <p className="font-mono text-[0.8125rem] text-ink-3">
-                  05 / Cổng ra
-                </p>
-              </div>
-
-              <div
-                data-html-panel="true"
-                className="pointer-events-auto max-w-[46rem] flex flex-col gap-6"
-              >
-                <h2 className="font-display text-[clamp(2.25rem,1.5rem+3vw,4.5rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-ink">
-                  Trao đổi công việc
-                </h2>
-                <p className="max-w-[54ch] font-body text-[1.125rem] leading-[1.6] text-ink-2">
-                  Sẵn sàng trao đổi về cơ hội full-stack, rà soát bảo mật ứng
-                  dụng hoặc các dự án freelance chọn lọc.
-                </p>
-
-                <div className="flex flex-wrap items-center gap-4 pt-1">
-                  <a
-                    href={`mailto:${PROFILE.email}`}
-                    className="font-display text-[clamp(1.5rem,1.2rem+0.9vw,2.25rem)] font-medium text-ink underline decoration-line-strong underline-offset-8 transition-colors duration-[160ms] hover:text-accent hover:decoration-accent"
-                  >
-                    {PROFILE.email}
-                  </a>
-
-                  <Button
-                    variant="secondary"
-                    size="md"
-                    onClick={handleCopyEmail}
-                    className="bg-paper/85"
-                  >
-                    <span
-                      aria-live="polite"
-                      className="inline-flex items-center gap-2"
-                    >
-                      {copied ? (
-                        <>
-                          <Check
-                            className="h-4 w-4 text-accent"
-                            aria-hidden="true"
-                          />
-                          Đã sao chép
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-4 w-4" aria-hidden="true" />
-                          Sao chép email
-                        </>
-                      )}
-                    </span>
-                  </Button>
-                </div>
-
-                {(PROFILE.github || PROFILE.linkedin) && (
-                  <div className="flex flex-wrap items-center gap-6 pt-1">
-                    {PROFILE.github && (
-                      <a
-                        href={PROFILE.github}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-body text-[0.9375rem] font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
-                      >
-                        <span>GitHub</span>
-                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                      </a>
-                    )}
-                    {PROFILE.linkedin && (
-                      <a
-                        href={PROFILE.linkedin}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 font-body text-[0.9375rem] font-medium text-accent underline underline-offset-4 hover:text-accent-hover"
-                      >
-                        <span>LinkedIn</span>
-                        <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-                      </a>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              <div className="border-t border-line pt-4 flex items-center justify-between pr-0 lg:pr-[216px] font-mono text-[0.8125rem] text-ink-3">
-                <span>© 2026 {PROFILE.fullName}</span>
-                <a
-                  href="#cong-vuon"
-                  data-html-panel="true"
-                  className="pointer-events-auto text-ink-2 hover:text-accent transition-colors duration-[160ms]"
-                >
-                  Quay lại Cổng vườn ↑
-                </a>
-              </div>
-            </Container>
-          )}
-        </div>
-      )}
-
-      {/* Native scroll chapters driving the 3D camera path cleanly without scroll hijacking */}
-      <div aria-hidden="true" className="relative z-10 pointer-events-none">
-        <section id="cong-vuon" className="h-[115vh]" />
-        <section id="loi-trung-bay" className="h-[175vh]" />
-        <section id="nha-kinh" className="h-[120vh]" />
-        <section id="khoang-trong" className="h-[95vh]" />
-        <section id="cong-ra" className="h-[95vh]" />
       </div>
 
-      {/* Spatial Camera Focus Case Study / Specimen Drawer */}
-      <CaseStudyDrawer
-        exhibit={focusedExhibit}
-        onClose={() => setFocusedExhibit(null)}
-        onPrev={() => stepExhibit(-1)}
-        onNext={() => stepExhibit(1)}
-        positionLabel={positionLabel}
+      {/* Long, spacious native scroll runway (8 stations × 165vh = 1320vh) for calm, unhurried walking! */}
+      <div aria-hidden="true" className="pointer-events-none relative z-0">
+        {Array.from({ length: totalStations }, (_, idx) => (
+          <div key={idx} className="h-[165vh] w-full" />
+        ))}
+      </div>
+
+      {/* Live Demo + Case Study Modal */}
+      <ProjectDemoModal
+        project={modalProject}
+        onClose={() => setDemoProjectIdx(null)}
+        onPrev={() =>
+          setDemoProjectIdx((prev) =>
+            prev === null ? 0 : (prev - 1 + projectCount) % projectCount
+          )
+        }
+        onNext={() =>
+          setDemoProjectIdx((prev) =>
+            prev === null ? 0 : (prev + 1) % projectCount
+          )
+        }
+        totalCount={projectCount}
       />
 
-      {/* 10-Second Recruiter Fast Index Overlay */}
-      <QuickIndexModal
-        open={indexOpen}
-        onClose={() => setIndexOpen(false)}
-        onInspectExhibit={selectWithAudio}
+      {/* Top-bar Info Overlays: Dự án (7), Giới thiệu, Liên hệ */}
+      <InfoOverlayModal
+        tab={infoTab}
+        activeIndex={Math.max(0, stationIndex - 1)}
+        onChangeTab={(next) => setInfoTab(next)}
+        onClose={() => setInfoTab(null)}
+        onJumpToProject={jumpToProject}
       />
     </div>
   );
