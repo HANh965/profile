@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Be_Vietnam_Pro, IBM_Plex_Mono } from "next/font/google";
-import { Navbar } from "@/components/Navbar";
+import {
+  Bricolage_Grotesque,
+  Be_Vietnam_Pro,
+  IBM_Plex_Mono,
+} from "next/font/google";
 import "./globals.css";
 
 const bricolage = Bricolage_Grotesque({
   subsets: ["latin", "vietnamese"],
-  weight: ["500", "600"],
   variable: "--font-display",
   display: "swap",
 });
@@ -25,9 +27,9 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Nguyễn Minh Khoa — Full-stack · Bảo mật · Creative Dev",
+  title: "Hải Anh — Creative & Full-stack Developer",
   description:
-    "Xây dựng ứng dụng web bền vững, kiểm thử bảo mật và thử nghiệm giao diện tương tác.",
+    "Khu vườn 7 mùa hoa tương tác 3D trưng bày 7 dự án thực tế: Hướng Tới VPhO, Shi Thái, Glambot Việt Nam, ANSHA Maison, TeamColor Villa, VinFast Huy Hiệu và Mộc An Atelier.",
 };
 
 export default function RootLayout({
@@ -47,7 +49,6 @@ export default function RootLayout({
         >
           Bỏ qua tới nội dung chính
         </a>
-        <Navbar />
         <main id="main-content">{children}</main>
       </body>
     </html>
