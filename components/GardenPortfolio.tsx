@@ -15,6 +15,19 @@ import { ProjectDemoModal } from "@/components/ProjectDemoModal";
 import { InfoOverlayModal } from "@/components/InfoOverlayModal";
 import { SanctuaryBookingSection } from "@/components/SanctuaryBookingSection";
 import { gardenAudio } from "@/lib/gardenAudio";
+import {
+  STATION_VH,
+  LONG_JUMP_THRESHOLD,
+  MAGNET_IDLE_MS,
+  MAGNET_MIN_OFFSET,
+  MAGNET_MAX_OFFSET,
+  MAX_MANUAL_STATION_SPEED,
+  MAX_GLIDE_STATION_SPEED,
+  DEFAULT_DAMP_LAMBDA,
+  shapeStationWithPlateau,
+  stepDampedStation,
+  easeInOutCubic,
+} from "@/lib/scrollChoreography";
 import type { ProjectedHotspot } from "@/components/SpiralRotunda3D";
 import {
   OPENING_SANCTUARY_BIOME,
@@ -27,6 +40,25 @@ const SpiralRotunda3D = dynamic(
   { ssr: false }
 );
 
+interface ScrollGlide {
+  fromY: number;
+  toY: number;
+  targetRatio: number;
+  startTime: number;
+  duration: number;
+  isButtonGlide: boolean;
+}
+
+const MANUAL_SCROLL_KEYS = new Set([
+  "ArrowUp",
+  "ArrowDown",
+  "PageUp",
+  "PageDown",
+  "Home",
+  "End",
+  " ",
+]);
+
 export function GardenPortfolio() {
   // stationFloat ∈ [0 .. 8]:
   //   0     = Opening Intro & Bio Snapshot
@@ -38,6 +70,18 @@ export function GardenPortfolio() {
   const [infoTab, setInfoTab] = useState<InfoTab | null>(null);
   const [audioOn, setAudioOn] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [veilActive, setVeilActive] = useState(false);
+
+  const visualStationRef = useRef(0);
+  const lastRenderedFloatRef = useRef(0);
+  const lastStationIndexRef = useRef(0);
+  const lastUserInputRef = useRef(0);
+  const glideRef = useRef<ScrollGlide | null>(null);
+  const veilActiveRef = useRef(false);
+  const veilSnapRef = useRef(false);
+  const veilTimersRef = useRef<number[]>([]);
+  const reducedMotionRef = useRef(false);
+  const anyModalOpenRef = useRef(false);
 
   const hotspotWrapRef = useRef<HTMLDivElement>(null);
   const hotspotProjectIdxRef = useRef(0);
@@ -57,40 +101,223 @@ export function GardenPortfolio() {
     : OPENING_SANCTUARY_BIOME;
   const anyModalOpen = demoProjectIdx !== null || Boolean(infoTab);
 
+  const clearVeilTimers = useCallback(() => {
+    for (const id of veilTimersRef.current) {
+      window.clearTimeout(id);
+    }
+    veilTimersRef.current = [];
+  }, []);
+
+  useEffect(() => {
+    anyModalOpenRef.current = anyModalOpen;
+    if (anyModalOpen) {
+      glideRef.current = null;
+    }
+  }, [anyModalOpen]);
+
   useEffect(() => {
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const evaluate = () => setReducedMotion(reduced.matches);
+    const evaluate = () => {
+      const matches = reduced.matches;
+      reducedMotionRef.current = matches;
+      setReducedMotion(matches);
+      if (matches) {
+        glideRef.current = null;
+        clearVeilTimers();
+        veilSnapRef.current = false;
+        veilActiveRef.current = false;
+        setVeilActive(false);
+      }
+    };
     evaluate();
     reduced.addEventListener("change", evaluate);
     return () => {
       reduced.removeEventListener("change", evaluate);
+      clearVeilTimers();
       gardenAudio.dispose();
     };
-  }, []);
+  }, [clearVeilTimers]);
 
   useEffect(() => {
-    const onScroll = () => {
-      const max = Math.max(
+    const initNow = performance.now();
+    lastUserInputRef.current = initNow;
+
+    const initMax = Math.max(
+      1,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    const initRaw = Math.min(
+      profileStation,
+      Math.max(0, (window.scrollY / initMax) * profileStation)
+    );
+    const initShaped = reducedMotionRef.current
+      ? initRaw
+      : shapeStationWithPlateau(initRaw, profileStation);
+    visualStationRef.current = initShaped;
+    if (Math.abs(initShaped - lastRenderedFloatRef.current) > 0.0001) {
+      lastRenderedFloatRef.current = initShaped;
+      setStationFloat(initShaped);
+    }
+    const initNearest = Math.min(
+      profileStation,
+      Math.max(0, Math.round(initShaped))
+    );
+    if (initNearest !== lastStationIndexRef.current) {
+      lastStationIndexRef.current = initNearest;
+      setStationIndex(initNearest);
+    }
+
+    const onWheel = () => {
+      lastUserInputRef.current = performance.now();
+      glideRef.current = null;
+    };
+
+    const onTouchStart = () => {
+      lastUserInputRef.current = performance.now();
+      glideRef.current = null;
+    };
+
+    const onTouchMove = () => {
+      lastUserInputRef.current = performance.now();
+    };
+
+    const onPointerDown = () => {
+      lastUserInputRef.current = performance.now();
+    };
+
+    const onManualScrollKey = (e: KeyboardEvent) => {
+      if (!MANUAL_SCROLL_KEYS.has(e.key)) return;
+      lastUserInputRef.current = performance.now();
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+      if (!isEditable) {
+        glideRef.current = null;
+      }
+    };
+
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("pointerdown", onPointerDown, { passive: true });
+    window.addEventListener("keydown", onManualScrollKey, { passive: true });
+
+    let rafId = 0;
+    let prevTime = initNow;
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, Math.max(0, (now - prevTime) / 1000));
+      prevTime = now;
+
+      let maxScroll = Math.max(
         1,
         document.documentElement.scrollHeight - window.innerHeight
       );
-      const u = Math.min(1, Math.max(0, window.scrollY / max));
-      const sf = u * profileStation;
-      setStationFloat(sf);
 
-      const nearestStation = Math.min(profileStation, Math.max(0, Math.round(sf)));
-      setStationIndex((prev) => {
-        if (prev !== nearestStation) {
-          gardenAudio.playHover(nearestStation);
-          return nearestStation;
+      let isButtonGlide = false;
+      const activeGlide = glideRef.current;
+      if (activeGlide) {
+        isButtonGlide = activeGlide.isButtonGlide;
+        const elapsed = Math.max(0, now - activeGlide.startTime);
+        const t =
+          activeGlide.duration <= 0
+            ? 1
+            : Math.min(1, elapsed / activeGlide.duration);
+        const eased = easeInOutCubic(t);
+        const targetY = activeGlide.targetRatio * maxScroll;
+        const nextY = activeGlide.fromY + (targetY - activeGlide.fromY) * eased;
+        window.scrollTo({ top: nextY, behavior: "auto" });
+        if (t >= 1) {
+          glideRef.current = null;
+          lastUserInputRef.current = now;
         }
-        return prev;
-      });
+        maxScroll = Math.max(
+          1,
+          document.documentElement.scrollHeight - window.innerHeight
+        );
+      }
+
+      const rawStation = Math.min(
+        profileStation,
+        Math.max(0, (window.scrollY / maxScroll) * profileStation)
+      );
+      const isReduced = reducedMotionRef.current;
+      const shapedTarget = isReduced
+        ? rawStation
+        : shapeStationWithPlateau(rawStation, profileStation);
+
+      const nextVisual =
+        isReduced || veilSnapRef.current
+          ? shapedTarget
+          : stepDampedStation(visualStationRef.current, shapedTarget, dt, {
+              lambda: DEFAULT_DAMP_LAMBDA,
+              maxSpeed: isButtonGlide
+                ? MAX_GLIDE_STATION_SPEED
+                : MAX_MANUAL_STATION_SPEED,
+            });
+
+      visualStationRef.current = nextVisual;
+
+      const deltaRendered = Math.abs(nextVisual - lastRenderedFloatRef.current);
+      const snappedToTarget =
+        nextVisual === shapedTarget && deltaRendered > 0.0001;
+      if (deltaRendered > 0.0015 || snappedToTarget) {
+        lastRenderedFloatRef.current = nextVisual;
+        setStationFloat(nextVisual);
+      }
+
+      const nearestStation = Math.min(
+        profileStation,
+        Math.max(0, Math.round(nextVisual))
+      );
+      if (nearestStation !== lastStationIndexRef.current) {
+        lastStationIndexRef.current = nearestStation;
+        gardenAudio.playHover(nearestStation);
+        setStationIndex(nearestStation);
+      }
+
+      if (
+        !isReduced &&
+        !anyModalOpenRef.current &&
+        !glideRef.current &&
+        !veilActiveRef.current &&
+        now - lastUserInputRef.current > MAGNET_IDLE_MS
+      ) {
+        const nearestRaw = Math.min(
+          profileStation,
+          Math.max(0, Math.round(rawStation))
+        );
+        const offset = Math.abs(rawStation - nearestRaw);
+        if (offset >= MAGNET_MIN_OFFSET && offset <= MAGNET_MAX_OFFSET) {
+          const settleToY = (nearestRaw / profileStation) * maxScroll;
+          glideRef.current = {
+            fromY: window.scrollY,
+            toY: settleToY,
+            targetRatio: nearestRaw / profileStation,
+            startTime: now,
+            duration: 680,
+            isButtonGlide: false,
+          };
+          lastUserInputRef.current = now;
+        }
+      }
+
+      rafId = window.requestAnimationFrame(tick);
     };
 
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    rafId = window.requestAnimationFrame(tick);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onManualScrollKey);
+    };
   }, [profileStation]);
 
   const scrollToStation = useCallback(
@@ -102,12 +329,99 @@ export function GardenPortfolio() {
         document.documentElement.scrollHeight - window.innerHeight
       );
       const targetScrollY = (wrapped / profileStation) * max;
-      window.scrollTo({
-        top: targetScrollY,
-        behavior: reducedMotion ? "auto" : "smooth",
-      });
+      const distance = Math.abs(wrapped - visualStationRef.current);
+
+      clearVeilTimers();
+      veilSnapRef.current = false;
+
+      if (reducedMotion || reducedMotionRef.current) {
+        glideRef.current = null;
+        if (veilActiveRef.current) {
+          veilActiveRef.current = false;
+          setVeilActive(false);
+        }
+        window.scrollTo({ top: targetScrollY, behavior: "auto" });
+        if (document.body.style.overflow === "hidden") {
+          window.requestAnimationFrame(() => {
+            const nextMax = Math.max(
+              1,
+              document.documentElement.scrollHeight - window.innerHeight
+            );
+            window.scrollTo({
+              top: (wrapped / profileStation) * nextMax,
+              behavior: "auto",
+            });
+          });
+        }
+        visualStationRef.current = wrapped;
+        lastRenderedFloatRef.current = wrapped;
+        if (lastStationIndexRef.current !== wrapped) {
+          lastStationIndexRef.current = wrapped;
+          gardenAudio.playHover(wrapped);
+        }
+        setStationFloat(wrapped);
+        setStationIndex(wrapped);
+        lastUserInputRef.current = performance.now();
+        return;
+      }
+
+      if (distance >= LONG_JUMP_THRESHOLD) {
+        glideRef.current = null;
+        veilActiveRef.current = true;
+        setVeilActive(true);
+
+        const teleportTimer = window.setTimeout(() => {
+          const currentMax = Math.max(
+            1,
+            document.documentElement.scrollHeight - window.innerHeight
+          );
+          const teleportY = (wrapped / profileStation) * currentMax;
+          veilSnapRef.current = true;
+          window.scrollTo({ top: teleportY, behavior: "auto" });
+          visualStationRef.current = wrapped;
+          lastRenderedFloatRef.current = wrapped;
+          if (lastStationIndexRef.current !== wrapped) {
+            lastStationIndexRef.current = wrapped;
+            gardenAudio.playHover(wrapped);
+          }
+          setStationFloat(wrapped);
+          setStationIndex(wrapped);
+          lastUserInputRef.current = performance.now();
+
+          const liftTimer = window.setTimeout(() => {
+            veilSnapRef.current = false;
+            veilActiveRef.current = false;
+            setVeilActive(false);
+          }, 60);
+          veilTimersRef.current.push(liftTimer);
+        }, 230);
+
+        veilTimersRef.current.push(teleportTimer);
+        return;
+      }
+
+      if (veilActiveRef.current) {
+        veilActiveRef.current = false;
+        setVeilActive(false);
+      }
+
+      const now = performance.now();
+      lastUserInputRef.current = now;
+      if (Math.abs(window.scrollY - targetScrollY) < 0.5 && distance < 0.001) {
+        glideRef.current = null;
+        return;
+      }
+
+      glideRef.current = {
+        fromY: window.scrollY,
+        toY: targetScrollY,
+        targetRatio: wrapped / profileStation,
+        startTime: now,
+        duration: Math.round(1220 + distance * 320),
+        isButtonGlide: true,
+      };
     },
-    [profileStation, reducedMotion, totalStations]
+    [clearVeilTimers, profileStation, reducedMotion, totalStations]
   );
 
   const jumpToProject = useCallback(
@@ -126,6 +440,14 @@ export function GardenPortfolio() {
     if (anyModalOpen) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEditable =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+      if (isEditable) return;
+
       if (e.key === "ArrowRight") {
         e.preventDefault();
         scrollToStation(stationIndex + 1);
@@ -186,37 +508,37 @@ export function GardenPortfolio() {
     ? stationIndex === 0
       ? 1
       : 0
-    : smoothstep(1 - stationFloat / 0.24);
+    : smoothstep(1 - stationFloat / 0.30);
 
-  // Subtle cue while the ground-floor ivory-stone entrance doors swing open (0.18 -> 0.62)
+  // Subtle cue while the ground-floor ivory-stone entrance doors swing open (0.20 -> 0.66)
   const entryCueOpacity = reducedMotion
     ? 0
     : Math.min(
-        smoothstep((stationFloat - 0.16) / 0.14),
-        smoothstep((0.64 - stationFloat) / 0.14)
+        smoothstep((stationFloat - 0.20) / 0.14),
+        smoothstep((0.66 - stationFloat) / 0.14)
       );
 
   const distFromFloor = Math.abs(stationFloat - stationIndex);
   const entryClearFade =
-    stationFloat < 1 ? smoothstep((stationFloat - 0.66) / 0.24) : 1;
+    stationFloat < 1 ? smoothstep((stationFloat - 0.68) / 0.22) : 1;
   const doorClearFade =
     stationFloat > projectCount
-      ? smoothstep((projectCount + 0.22 - stationFloat) / 0.16)
+      ? smoothstep((projectCount + 0.14 - stationFloat) / 0.12)
       : 1;
   const chapterTitleOpacity =
     activeProject && !anyModalOpen
       ? reducedMotion
         ? 1
-        : smoothstep(1 - Math.max(0, distFromFloor - 0.2) / 0.28) *
+        : smoothstep(1 - Math.max(0, distFromFloor - 0.28) / 0.20) *
           entryClearFade *
           doorClearFade
       : 0;
 
-  // Subtle cue while the 3D walnut double doors swing open (stationFloat 7.12 -> 7.68)
+  // Subtle cue while the 3D walnut double doors swing open (stationFloat 7.16 -> 7.66)
   const doorCueOpacity = reducedMotion
     ? 0
     : Math.min(
-        smoothstep((stationFloat - (projectCount + 0.08)) / 0.16),
+        smoothstep((stationFloat - (projectCount + 0.16)) / 0.14),
         smoothstep((projectCount + 0.66 - stationFloat) / 0.16)
       );
 
@@ -234,6 +556,7 @@ export function GardenPortfolio() {
         stationIndex={stationIndex}
         totalStations={totalStations}
         modalOpen={anyModalOpen}
+        visualStationRef={visualStationRef}
         onOpenProject={handleOpenProjectByIndex}
         onHotspotFrame={handleHotspotFrame}
       />
@@ -241,6 +564,12 @@ export function GardenPortfolio() {
       {/* Subtle 35mm Cinema Film Grain + Warm Golden Vignette */}
       <div aria-hidden="true" className="cinema-vignette pointer-events-none fixed inset-0 z-10" />
       <div aria-hidden="true" className="cinema-grain pointer-events-none fixed inset-0 z-10" />
+
+      {/* Warm Paper Mist Veil on long jumps (>= 3 stations) */}
+      <div
+        aria-hidden="true"
+        className={`scroll-veil fixed inset-0 z-[25] ${veilActive ? "is-active" : ""}`}
+      />
 
       {/* Clear Top Bar: Nguyễn Hải Anh | Dự án · Hồ sơ · Liên hệ */}
       <EditorialTopBar
@@ -500,10 +829,14 @@ export function GardenPortfolio() {
         </button>
       </div>
 
-      {/* Smooth 9-station scroll runway (9 stops × 140vh = 1260vh) */}
+      {/* Smooth 9-station scroll runway (9 stops × 270vh = 2430vh) */}
       <div aria-hidden="true" className="pointer-events-none relative z-0">
         {Array.from({ length: totalStations }, (_, idx) => (
-          <div key={idx} className="h-[140vh] w-full" />
+          <div
+            key={idx}
+            style={{ height: `${STATION_VH}vh` }}
+            className="w-full"
+          />
         ))}
       </div>
 
