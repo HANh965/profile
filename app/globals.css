@@ -65,9 +65,38 @@ body {
   outline-offset: 3px;
 }
 
+/* Masked Vietnamese heading reveal — preserves stacked diacritics (Ễ, Ộ, Ữ) */
+.reveal-mask {
+  overflow: hidden;
+  padding-block: 0.15em;
+  margin-block: -0.15em;
+}
+
+.reveal-line {
+  display: block;
+  animation: garden-reveal var(--dur-slow) var(--ease-out) both;
+}
+
+@keyframes garden-reveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 110%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .reveal-line {
+    animation: none;
+    opacity: 1;
+    transform: none;
   }
 
   *,
